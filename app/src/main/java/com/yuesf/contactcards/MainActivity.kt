@@ -5,6 +5,10 @@ import android.content.Intent
 import android.provider.ContactsContract
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -210,19 +214,39 @@ class MainActivity : AppCompatActivity() {
     /**
      * 键行高度按键宽算，不写死 72dp。
      *
-     * 原版（FNE-AN00，423dp 宽）键是 129×71dp，宽高比 1.82:1。把这个比值搬到窄屏：
-     * PZ261A 只有 369dp 宽，键宽 111dp，写死 72dp 就成了近正方形，整块键盘 390dp、
-     * 占屏高 47.5%，列表被压得只剩三行。
+     * 原版（FNE-AN00，423dp 宽）键是 129×71dp，宽高比 1.82:1，作为宽屏基准。
+     * 窄屏（PZ261A 369dp）按 1.82 算是 61dp，键盘仍占屏高 42%、列表只剩四行；
+     * 用户要求再压，比例放到 2.0 → 55dp，键盘 322dp、占屏 39%。
      *
-     * 按比例算：111 / 1.82 = 61dp → 键盘 346dp、占 42%，和原版的占屏比例也对上了。
-     * 423dp 那台算出来 71dp，与写死时的还原度一致，不会两头崩。
+     * 宽屏不跟着变：那里有原版可比，1.82 是实测得来的，动了还原度就掉了。
      */
     private fun keyRowHeightPx(): Int {
         val dm = resources.displayMetrics
         val screenDp = dm.widthPixels / dm.density
         val keyWidthDp = (screenDp - 36f) / 3f      // 面板左右各 18dp padding
-        val rowDp = (keyWidthDp / 1.82f).coerceIn(52f, 72f)
+        val ratio = if (screenDp < 400f) 2.0f else 1.82f
+        val rowDp = (keyWidthDp / ratio).coerceIn(48f, 72f)
         return (rowDp * dm.density).toInt()
+    }
+
+    /**
+     * 数字键的按压反馈：圆形涟漪。
+     *
+     * cell 是「1/3 屏宽 × 键高」的矩形（窄屏 111×55dp），oval 直接铺满会成横椭圆，
+     * 所以用 InsetDrawable 把遮罩左右各缩 (宽-高)/2，收成直径等于键高的正圆 ——
+     * 和原版「按下去浮出一个圆形浅灰高亮」的观感一致，也无界扩散不到相邻键。
+     */
+    private fun keyRipple(cellWidth: Int, cellHeight: Int): RippleDrawable {
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.WHITE)
+        }
+        val inset = ((cellWidth - cellHeight) / 2f).toInt().coerceAtLeast(0)
+        return RippleDrawable(
+            ColorStateList.valueOf(0x1F000000),
+            null,
+            InsetDrawable(mask, inset, 0, inset, 0),
+        )
     }
 
     private fun setupKeypad() {
@@ -235,6 +259,7 @@ class MainActivity : AppCompatActivity() {
         )
 
         val rowHeight = keyRowHeightPx()
+        val cellWidth = (resources.displayMetrics.widthPixels - dp(36)) / 3
         specs.chunked(3).forEach { rowSpecs ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -249,6 +274,7 @@ class MainActivity : AppCompatActivity() {
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                     isClickable = true
+                    background = keyRipple(cellWidth, rowHeight)
                     setOnClickListener { appendDigit(digit) }
                 }
 
