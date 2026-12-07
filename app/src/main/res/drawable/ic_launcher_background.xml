@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自适应图标底色：满版 108x108，右上偏亮到左下偏深的斜向渐变，
-     比纯色多一点体积感；被启动器裁成圆形/方形都不会露出透明边。 -->
+<!-- 自适应图标底色：满版 108x108，左上偏亮到右下偏深的斜向绿渐变
+     （基色取 App 内的通话绿 #5ABF60），被启动器裁成圆形/方形都不会露出透明边。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -14,8 +14,8 @@
                 android:startY="0"
                 android:endX="90"
                 android:endY="108"
-                android:startColor="#FF3D93FF"
-                android:endColor="#FF0063D6" />
+                android:startColor="#FF63D06D"
+                android:endColor="#FF38A947" />
         </aapt:attr>
     </path>
 </vector>

@@ -4,7 +4,8 @@
 不是反编译产物，是从零写的 Kotlin + 原生 View 工程，可直接编译安装。
 
 - 包名：`com.yuesf.contactcards`　应用名：**电话**（早期叫「联系人卡片」，已改名）
-- 桌面图标：自适应图标，蓝底渐变 + 白色听筒（`mipmap-anydpi-v26/33`），
+- 桌面图标：自适应图标，**绿底渐变** + 白色听筒（`mipmap-anydpi-v26/33`），
+  绿色取自 App 内的通话绿，和系统自带电话图标同一色系
   另带单色层给 Android 13+ 主题图标用
 - 技术栈：Kotlin 2.0.21 / AGP 8.7.3 / minSdk 26 / targetSdk 34 / View 体系（无 Compose）
 - 产物：`contact-cards.apk`（debug 签名，装在真机上跑过）
