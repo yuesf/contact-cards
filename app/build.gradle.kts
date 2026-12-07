@@ -46,4 +46,7 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    // 拼音：原版是按拼音混排中英文的，Android 自带的 Collator 会把汉字整块排在拉丁字母后面。
+    // 只用它算排序键，不参与界面渲染。
+    implementation("com.belerweb:pinyin4j:2.5.1")
 }

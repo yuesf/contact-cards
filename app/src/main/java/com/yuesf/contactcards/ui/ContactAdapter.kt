@@ -126,7 +126,7 @@ class ContactAdapter(
                 )
                 binding.avatarBox.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(androidx.core.content.ContextCompat.getColor(context, R.color.avatar_2))
+                    setColor(androidx.core.content.ContextCompat.getColor(context, R.color.my_card_blue))
                 }
                 binding.divider.visibility = android.view.View.GONE
             }
@@ -146,7 +146,7 @@ class ContactAdapter(
         fun bind(contact: Contact) {
             val context = binding.root.context
             binding.tvName.text = contact.name
-            Avatars.bindText(binding.tvAvatar, context, contact.name, 16f)
+            Avatars.bindText(binding.tvAvatar, context, contact.name, 20f)
             Avatars.bindPhoto(binding.ivPhoto, context, contact.photoUri)
             binding.ivStar.visibility = if (contact.starred) android.view.View.VISIBLE else android.view.View.GONE
             binding.root.setOnClickListener { onContactClick(contact) }

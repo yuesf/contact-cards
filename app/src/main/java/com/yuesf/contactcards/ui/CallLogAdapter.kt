@@ -60,7 +60,9 @@ class CallLogAdapter(
                 entry.location.orEmpty()
             }
             binding.tvSubtitle.text = subtitle
-            binding.tvSubtitle.visibility = if (subtitle.isEmpty()) View.GONE else View.VISIBLE
+            binding.subtitleRow.visibility = if (subtitle.isEmpty()) View.GONE else View.VISIBLE
+            // 原版在有 VoLTE 的通话记录前挂一个灰色「HD」小方块。
+            binding.tvHd.visibility = if (entry.hasHd) View.VISIBLE else View.GONE
 
             when {
                 entry.isIncoming -> {

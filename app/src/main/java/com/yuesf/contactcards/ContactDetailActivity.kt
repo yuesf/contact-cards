@@ -74,7 +74,7 @@ class ContactDetailActivity : AppCompatActivity() {
     private fun bind(item: Contact) {
         binding.tvName.text = item.name
         binding.tvBigAvatar.visibility = View.VISIBLE
-        Avatars.bindText(binding.tvBigAvatar, this, item.name, 34f)
+        Avatars.bindText(binding.tvBigAvatar, this, item.name, 38f)
         if (!item.photoUri.isNullOrEmpty()) {
             Avatars.bindPhoto(binding.ivBigPhoto, this, item.photoUri)
             binding.tvBigAvatar.visibility = View.GONE

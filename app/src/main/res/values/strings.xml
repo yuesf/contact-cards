@@ -12,6 +12,10 @@
     <string name="favorite">收藏</string>
     <string name="edit">编辑</string>
     <string name="more">更多</string>
+    <string name="hd_badge">HD</string>
+    <string name="add_contact">新建联系人</string>
+    <string name="favorite_group">常用</string>
+    <string name="favorites_empty">还没有收藏的联系人</string>
     <string name="back">返回</string>
     <string name="call">拨打</string>
     <string name="call_log_permission_tip">开启通话记录权限后显示最近通话</string>

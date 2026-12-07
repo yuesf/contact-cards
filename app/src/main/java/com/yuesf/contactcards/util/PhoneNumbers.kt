@@ -30,15 +30,28 @@ object PhoneNumbers {
         return false
     }
 
-    /** 11 位按 3-4-4 分组（手机号与带区号固话同一个规则），400/800 十位按 3-3-4。 */
+    /**
+     * 号码分组，照原版的规则：先认出「号首」长度，剩下的从右往左每 4 位切。
+     *
+     * 号首：010 / 02x 是 3 位区号，其余 0 开头 11 位是 4 位区号（0512、0597…），
+     * 手机 1xx 取前 3 位，400/800 十位取前 3 位。
+     *
+     * 这样 02138346281 → 021 3834 6281，05973097756 → 0597 309 7756，
+     * 4001011738 → 400 101 1738，全部与原版一致。
+     */
     fun format(raw: String): String {
         val d = digits(raw)
-        return when {
-            d.length == 11 -> "${d.substring(0, 3)} ${d.substring(3, 7)} ${d.substring(7)}"
-            d.length == 10 && (d.startsWith("400") || d.startsWith("800")) ->
-                "${d.substring(0, 3)} ${d.substring(3, 6)} ${d.substring(6)}"
-
-            else -> raw
+        val head = when {
+            d.length == 11 && d.startsWith("010") -> 3
+            d.length == 11 && d.startsWith("02") -> 3
+            d.length == 11 && d.startsWith("0") -> 4
+            d.length == 11 -> 3
+            d.length == 10 && (d.startsWith("400") || d.startsWith("800")) -> 3
+            else -> return raw
         }
+        val rest = d.substring(head)
+        val tail = rest.takeLast(4)
+        val mid = rest.dropLast(4)
+        return if (mid.isEmpty()) "${d.substring(0, head)} $tail" else "${d.substring(0, head)} $mid $tail"
     }
 }

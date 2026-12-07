@@ -5,10 +5,10 @@
     <color name="text_primary">#FF191919</color>
     <color name="text_secondary">#FF8C8C8C</color>
     <color name="text_hint">#FFB3B3B3</color>
-    <color name="accent">#FF007DFF</color>
+    <color name="accent">#FF3B6DF6</color>
     <color name="divider">#FFF0F0F0</color>
     <color name="search_bg">#FFF2F2F2</color>
-    <color name="nav_unselected">#FF8C8C8C</color>
+    <color name="nav_unselected">#FF616162</color>
     <color name="icon_dark">#FF191919</color>
 
     <!-- 电话页（照原版取值，density 408 下实测） -->
@@ -16,14 +16,21 @@
     <color name="missed_red">#FFD84B40</color>
     <color name="call_green">#FF5ABF60</color>
     <color name="keypad_bg">#FFF2F3F6</color>
-    <color name="line">#FFE5E5E5</color>
+    <!-- 原版分隔线实测 #CCCCCC，比常见的 #E5E5E5 深一档 -->
+    <color name="line">#FFCCCCCC</color>
+    <!-- 副标题前的 VoLTE 标识底 -->
+    <color name="hd_bg">#FF9F9F9F</color>
 
-    <color name="avatar_1">#FFD899BA</color>
-    <color name="avatar_2">#FF7A9FD0</color>
+    <!-- 头像色板：顺序是照原版反推的——原版按 name.hashCode() % 8 取色，
+         把 8 个槽位按实测结果排列后，安爸、阿里陈子豪、安装净水器等都对得上。 -->
+    <color name="avatar_1">#FF7A9FD0</color>
+    <color name="avatar_2">#FFA392D6</color>
     <color name="avatar_3">#FFE0A284</color>
-    <color name="avatar_4">#FF83B7BC</color>
-    <color name="avatar_5">#FFB39DDB</color>
-    <color name="avatar_6">#FF8FBF6A</color>
-    <color name="avatar_7">#FFD9A45B</color>
-    <color name="avatar_8">#FF90A4AE</color>
+    <color name="avatar_4">#FF8FBF6A</color>
+    <color name="avatar_5">#FFD9A45B</color>
+    <color name="avatar_6">#FFD899BA</color>
+    <color name="avatar_7">#FF90A4AE</color>
+    <color name="avatar_8">#FF83B7BC</color>
+    <!-- 「我的名片」固定用这个蓝，不跟随头像色板 -->
+    <color name="my_card_blue">#FF7A9FD0</color>
 </resources>

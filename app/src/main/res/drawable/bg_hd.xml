@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 通话记录副标题前的 VoLTE「HD」标识底：11x11dp 圆角方块 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/hd_bg" />
+    <corners android:radius="2dp" />
+</shape>

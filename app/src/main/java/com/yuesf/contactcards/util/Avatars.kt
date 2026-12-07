@@ -40,9 +40,21 @@ object Avatars {
             shape = GradientDrawable.OVAL
             setColor(color)
         }
-        tv.text = name.trim().take(1).ifEmpty { "#" }
+        tv.text = initialOf(name)
         tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         tv.visibility = TextView.VISIBLE
+    }
+
+    /**
+     * 取头像里的那个字。原版取的是**姓名最后一个汉字**：
+     * 安爸→爸、阿里陈子豪→豪、58安居客中介→介。纯西文才取首字母。
+     */
+    fun initialOf(name: String): String {
+        val text = name.trim()
+        if (text.isEmpty()) return "#"
+        val lastHan = text.lastOrNull { it.code in 0x4E00..0x9FFF }
+        if (lastHan != null) return lastHan.toString()
+        return text.first().uppercase().toString()
     }
 
     fun bindPhoto(iv: ImageView, context: Context, photoUri: String?) {

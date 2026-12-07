@@ -1,49 +1,59 @@
 package com.yuesf.contactcards.util
 
-import java.text.Collator
-import java.util.Locale
+import net.sourceforge.pinyin4j.PinyinHelper
+import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType
+import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat
+import net.sourceforge.pinyin4j.format.HanyuPinyinToneType
+import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 中文取首字母。
+ * 中文拼音（首字母、全拼、T9）。
  *
- * 注意：不要用 ICU 的 Han-Latin 转写来做这件事——实测 196 个姓名批量转写要 12 秒，
- * 首屏直接卡死。这里改用 Collator 的中文排序（zh 排序规则即拼音序）：
- * 预先给 23 个拼音首字母各放一个边界汉字，用比较结果判断字符落在哪个桶。
- * 每个字只算一次并缓存，196 人量级总耗时在 20ms 以内。
+ * 两条走过的弯路记在这里，别再踩：
+ * 1. **不要用 ICU 的 `Han-Latin` 转写**——实测 196 个姓名批量转写要 11.9 秒，首屏全空白。
+ * 2. **不要指望 `Collator` 做中英混排**——Android 上无论 `java.text` 还是 `android.icu`、
+ *    无论 `zh-u-co-pinyin` 还是 `PRIMARY` 强度，汉字都整块排在拉丁字母之后，
+ *    结果就是「安爸 安装 Amandi」，而原版是按拼音混排的（阿里 → Amandi → 安爸）。
+ *
+ * 最终用 pinyin4j 取全拼做排序键：它是查表实现，196 个姓名首次全拼约 100ms 内跑完。
  */
 object Pinyin {
 
-    /** A..Z 中真实存在的拼音首字母，以及各自的边界字（该字母拼音序最小的常用字）。 */
-    private val boundaries: List<Pair<Char, Char>> = listOf(
-        'A' to '阿', 'B' to '八', 'C' to '擦', 'D' to '搭', 'E' to '蛾', 'F' to '发',
-        'G' to '噶', 'H' to '哈', 'J' to '击', 'K' to '喀', 'L' to '拉', 'M' to '妈',
-        'N' to '拿', 'O' to '哦', 'P' to '啪', 'Q' to '期', 'R' to '然', 'S' to '撒',
-        'T' to '塌', 'W' to '挖', 'X' to '昔', 'Y' to '压', 'Z' to '匝',
-    )
+    private val format = HanyuPinyinOutputFormat().apply {
+        caseType = HanyuPinyinCaseType.LOWERCASE
+        toneType = HanyuPinyinToneType.WITHOUT_TONE
+        vCharType = HanyuPinyinVCharType.WITH_V
+    }
 
-    private val collator: Collator by lazy { Collator.getInstance(Locale.CHINA) }
-    private val cache = ConcurrentHashMap<Char, Char>()
+    /** 单字拼音缓存，避免同一个字反复查表。 */
+    private val cache = ConcurrentHashMap<Char, String>()
 
+    private fun syllableOf(ch: Char): String {
+        if (ch.code < 128) return ch.lowercaseChar().toString()
+        cache[ch]?.let { return it }
+        val value = runCatching {
+            PinyinHelper.toHanyuPinyinStringArray(ch, format)?.firstOrNull()
+        }.getOrNull().orEmpty()
+        cache[ch] = value
+        return value
+    }
+
+    /** 全拼，作为排序键；顺带用于「anba 找安爸」这种全拼搜索。 */
+    fun fullOf(name: String): String = buildString {
+        for (ch in name.trim()) {
+            if (ch.isWhitespace()) continue
+            append(syllableOf(ch))
+        }
+    }
+
+    /** 首字母。西文取首字母大写，汉字取拼音首字母，其余归到 #。 */
     fun letterOf(name: String): Char {
         val first = name.trim().firstOrNull() ?: return '#'
         if (first.code < 128) {
             return if (first.isLetter()) first.uppercaseChar() else '#'
         }
-        cache[first]?.let { return it }
-
-        var result = '#'
-        if (collator.compare(first.toString(), boundaries.first().second.toString()) >= 0) {
-            for ((letter, boundary) in boundaries) {
-                if (collator.compare(first.toString(), boundary.toString()) >= 0) {
-                    result = letter
-                } else {
-                    break
-                }
-            }
-        }
-        cache[first] = result
-        return result
+        return syllableOf(first).firstOrNull()?.uppercaseChar() ?: '#'
     }
 
     /**

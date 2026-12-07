@@ -5,8 +5,6 @@ import android.content.Context
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Phone
-import java.text.Collator
-import java.util.Locale
 
 /**
  * 只读的通讯录数据源。
@@ -51,7 +49,7 @@ object ContactRepository {
                 val contactId = cursor.getLong(0)
                 val address = cursor.getString(1) ?: continue
                 emailMap.getOrPut(contactId) { ArrayList() }
-                    .add(ContactEmail(address, typeLabel(context, cursor.getInt(2), cursor.getString(3))))
+                    .add(ContactEmail(address, emailTypeLabel(context, cursor.getInt(2), cursor.getString(3))))
             }
         }
 
@@ -87,15 +85,15 @@ object ContactRepository {
             }
         }
 
-        // 先按首字母分组（# 排最前，与索引条的 # 一致），组内用中文 Collator 排序（zh 规则即拼音序）。
-        val collator = Collator.getInstance(Locale.CHINA)
+        // 先按首字母分组（# 排最前，与索引条一致），组内按**全拼**排。
+        // 用全拼而不是 Collator：Collator 在 Android 上不会把汉字按拼音和拉丁字母混排。
         return result.sortedWith(Comparator { a, b ->
             val aOther = if (a.letter == '#') 0 else 1
             val bOther = if (b.letter == '#') 0 else 1
             when {
                 aOther != bOther -> aOther - bOther
                 a.letter != b.letter -> a.letter.compareTo(b.letter)
-                else -> collator.compare(a.name, b.name)
+                else -> a.sortKey.compareTo(b.sortKey)
             }
         })
     }
@@ -156,7 +154,7 @@ object ContactRepository {
         )?.use { cursor ->
             while (cursor.moveToNext()) {
                 val address = cursor.getString(0) ?: continue
-                emails.add(ContactEmail(address, typeLabel(context, cursor.getInt(1), cursor.getString(2))))
+                emails.add(ContactEmail(address, emailTypeLabel(context, cursor.getInt(1), cursor.getString(2))))
             }
         }
 
@@ -173,4 +171,13 @@ object ContactRepository {
 
     private fun typeLabel(context: Context, type: Int, label: String?): String =
         Phone.getTypeLabel(context.resources, type, label).toString()
+
+    /**
+     * 邮箱的 type 值域和电话不同（Email.TYPE_MOBILE=4、Phone.TYPE_MOBILE=2），
+     * 借用 Phone.getTypeLabel 会映射成错的标签；label 为 null 时还会直接拼出字符串 "null"。
+     */
+    private fun emailTypeLabel(context: Context, type: Int, label: String?): String {
+        if (type == Email.TYPE_CUSTOM && !label.isNullOrBlank()) return label
+        return runCatching { context.getString(Email.getTypeLabelResource(type)) }.getOrDefault("其他")
+    }
 }

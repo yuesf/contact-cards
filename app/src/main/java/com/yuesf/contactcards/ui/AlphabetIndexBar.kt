@@ -29,10 +29,10 @@ class AlphabetIndexBar @JvmOverloads constructor(
     private var activeLetter: Char? = null
     private var lastIndex = -1
 
-    private val rowHeight = dp(14f)
+    private val rowHeight = dp(24f)
 
     init {
-        paint.textSize = dp(9.5f)
+        paint.textSize = dp(14.5f)
         isClickable = true
     }
 
@@ -57,7 +57,7 @@ class AlphabetIndexBar @JvmOverloads constructor(
             paint.color = if (letter == activeLetter) {
                 ContextCompat.getColor(context, R.color.accent)
             } else {
-                ContextCompat.getColor(context, R.color.text_hint)
+                ContextCompat.getColor(context, R.color.text_tertiary)
             }
             canvas.drawText(
                 letter.toString(),

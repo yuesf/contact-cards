@@ -2,6 +2,7 @@ package com.yuesf.contactcards
 
 import android.Manifest
 import android.content.Intent
+import android.provider.ContactsContract
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.net.Uri
@@ -25,6 +26,8 @@ import com.yuesf.contactcards.databinding.ActivityMainBinding
 import com.yuesf.contactcards.ui.CallLogAdapter
 import com.yuesf.contactcards.ui.ContactAdapter
 import com.yuesf.contactcards.ui.MatchAdapter
+import com.yuesf.contactcards.ui.ContactDividerDecoration
+import com.yuesf.contactcards.ui.FavoriteAdapter
 import com.yuesf.contactcards.ui.StickyHeaderDecoration
 import com.yuesf.contactcards.util.PhoneNumbers
 import com.yuesf.contactcards.util.Pinyin
@@ -33,7 +36,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var contactAdapter: ContactAdapter
-    private lateinit var favoriteAdapter: ContactAdapter
+    private lateinit var favoriteAdapter: FavoriteAdapter
     private lateinit var callLogAdapter: CallLogAdapter
     private lateinit var matchAdapter: MatchAdapter
 
@@ -103,10 +106,12 @@ class MainActivity : AppCompatActivity() {
         binding.rvContacts.layoutManager = LinearLayoutManager(this)
         binding.rvContacts.adapter = contactAdapter
         binding.rvContacts.addItemDecoration(StickyHeaderDecoration(contactAdapter))
+        binding.rvContacts.addItemDecoration(ContactDividerDecoration(this))
         binding.rvContacts.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 val position = (rv.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
-                binding.indexBar.setActive(contactAdapter.letterAt(position))
+                // 首个可见项可能是「群组 / 我的名片」这类特殊行，取不到字母时保持原高亮，不要清空
+                contactAdapter.letterAt(position)?.let { binding.indexBar.setActive(it) }
             }
         })
 
@@ -115,21 +120,36 @@ class MainActivity : AppCompatActivity() {
             binding.rvContacts.scrollToPosition(contactAdapter.positionOfLetter(letter))
         }
 
-        favoriteAdapter = ContactAdapter(
-            onContactClick = { openDetail(it.id) },
-            onSpecialClick = { },
-        ).apply { showSpecialRows = false }
+        favoriteAdapter = FavoriteAdapter(onOpen = { openDetail(it.id) })
         binding.rvFavorites.layoutManager = LinearLayoutManager(this)
         binding.rvFavorites.adapter = favoriteAdapter
+        binding.btnFavoriteFab.setOnClickListener {
+            selectTab(TAB_CONTACTS)
+            Toast.makeText(this, "在联系人详情里点「收藏」，这里就会出现", Toast.LENGTH_SHORT).show()
+        }
 
         binding.btnMore.setOnClickListener {
             Toast.makeText(this, "同一份代码里的更多入口", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnAddContact.setOnClickListener {
+            if (!hasContactPermission()) {
+                requestPermissions()
+                return@setOnClickListener
+            }
+            val intent = Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE)
+            runCatching { startActivity(intent) }.onFailure {
+                Toast.makeText(this, "系统没有可用的联系人编辑器", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     private fun setupSearch() {
         binding.etSearch.doAfterTextChanged { text ->
             contactAdapter.submit(contacts, text?.toString().orEmpty())
+            // 搜索时把新增按钮收起来，避免挡住结果
+            binding.btnAddContact.visibility =
+                if (text.isNullOrBlank()) View.VISIBLE else View.GONE
         }
     }
 
@@ -149,18 +169,35 @@ class MainActivity : AppCompatActivity() {
 
         val accent = ContextCompat.getColor(this, R.color.accent)
         val normal = ContextCompat.getColor(this, R.color.nav_unselected)
-        binding.ivNavDial.imageTintList = ColorStateList.valueOf(if (tab == TAB_DIAL) accent else normal)
-        binding.tvNavDial.setTextColor(if (tab == TAB_DIAL) accent else normal)
-        binding.ivNavContacts.imageTintList = ColorStateList.valueOf(if (tab == TAB_CONTACTS) accent else normal)
-        binding.tvNavContacts.setTextColor(if (tab == TAB_CONTACTS) accent else normal)
-        binding.ivNavFavorites.imageTintList = ColorStateList.valueOf(if (tab == TAB_FAVORITES) accent else normal)
-        binding.tvNavFavorites.setTextColor(if (tab == TAB_FAVORITES) accent else normal)
+        // 原版选中态用实心图标、未选中用线框，光改颜色不够。
+        val dialOn = tab == TAB_DIAL
+        val contactsOn = tab == TAB_CONTACTS
+        val favoritesOn = tab == TAB_FAVORITES
+
+        binding.ivNavDial.setImageResource(
+            if (dialOn) R.drawable.ic_nav_phone else R.drawable.ic_nav_phone_outline,
+        )
+        binding.ivNavDial.imageTintList = ColorStateList.valueOf(if (dialOn) accent else normal)
+        binding.tvNavDial.setTextColor(if (dialOn) accent else normal)
+
+        binding.ivNavContacts.setImageResource(
+            if (contactsOn) R.drawable.ic_nav_contacts_filled else R.drawable.ic_nav_contacts,
+        )
+        binding.ivNavContacts.imageTintList = ColorStateList.valueOf(if (contactsOn) accent else normal)
+        binding.tvNavContacts.setTextColor(if (contactsOn) accent else normal)
+
+        binding.ivNavFavorites.setImageResource(
+            if (favoritesOn) R.drawable.ic_star_filled else R.drawable.ic_star,
+        )
+        binding.ivNavFavorites.imageTintList = ColorStateList.valueOf(if (favoritesOn) accent else normal)
+        binding.tvNavFavorites.setTextColor(if (favoritesOn) accent else normal)
     }
 
     // ---------------- 电话页 ----------------
 
     private fun setupKeypad() {
         val specs = listOf(
+            // 原版 1 键下方不是字母，是一条小图标（两个圈 + 底横线）
             '1' to "", '2' to "ABC", '3' to "DEF",
             '4' to "GHI", '5' to "JKL", '6' to "MNO",
             '7' to "PQRS", '8' to "TUV", '9' to "WXYZ",
@@ -194,7 +231,12 @@ class MainActivity : AppCompatActivity() {
 
                 val tvLetters = TextView(this).apply {
                     text = letters
-                    textSize = 9.5f
+                    if (digit == '1') {
+                        // 原版这里是语音信箱小图标，尺寸比字母行矮
+                        layoutParams = LinearLayout.LayoutParams(dp(12), dp(5))
+                        setBackgroundResource(R.drawable.ic_voicemail_mini)
+                    }
+                    textSize = 10.5f
                     includeFontPadding = false
                     gravity = Gravity.CENTER
                     setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_tertiary))
@@ -270,7 +312,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyKeypadMode() {
         keyLabels.forEach { (digit, letters) ->
             digit.textSize = if (lettersMode) 11f else 26f
-            letters.textSize = if (lettersMode) 20f else 9.5f
+            letters.textSize = if (lettersMode) 20f else 10.5f
         }
     }
 
@@ -353,6 +395,26 @@ class MainActivity : AppCompatActivity() {
         return (strict + loose).take(60)
     }
 
+    /** 收藏优先，然后按通话次数补齐，与原版「常用」的顺序一致。 */
+    private fun buildFrequent(contacts: List<Contact>, logs: List<com.yuesf.contactcards.data.CallLogEntry>): List<Contact> {
+        val byId = contacts.associateBy { it.id }
+        val starred = contacts.filter { it.starred }
+        val seen = starred.mapNotNull { it.id }.toHashSet()
+
+        val counts = HashMap<Long, Int>()
+        for (entry in logs) {
+            val id = entry.contactId ?: continue
+            counts[id] = (counts[id] ?: 0) + 1
+        }
+        val frequent = counts.entries
+            .filter { it.key !in seen && byId.containsKey(it.key) }
+            .sortedByDescending { it.value }
+            .mapNotNull { byId[it.key] }
+            .take(24 - starred.size.coerceAtMost(24))
+
+        return starred + frequent
+    }
+
     // ---------------- 数据 ----------------
 
     private fun loadAll() {
@@ -368,7 +430,11 @@ class MainActivity : AppCompatActivity() {
                     t9Index = t9
                     binding.tvCount.text = "${loaded.size} 个联系人"
                     contactAdapter.submit(loaded, binding.etSearch.text?.toString().orEmpty())
-                    favoriteAdapter.submit(loaded.filter { it.starred })
+                    // 原版这页叫「常用」：收藏的排前面，再接按通话频次挑出来的号码。
+                    val favorites = buildFrequent(loaded, logs)
+                    favoriteAdapter.submit(favorites)
+                    binding.tvFavoritesEmpty.visibility =
+                        if (favorites.isEmpty()) View.VISIBLE else View.GONE
                     callLogAdapter.submit(logs)
                     showEmpty(loaded.isEmpty())
                     binding.indexBar.setActive(loaded.firstOrNull()?.letter)

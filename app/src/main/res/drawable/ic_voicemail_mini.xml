@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 数字键「1」下方的小标记：原版是两个圈 + 底部横线（语音信箱图标），不是字母 QZ -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="4.8dp"
+    android:viewportWidth="30"
+    android:viewportHeight="12">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF666666"
+        android:strokeWidth="1.8"
+        android:pathData="M7.4,6m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF666666"
+        android:strokeWidth="1.8"
+        android:pathData="M22.6,6m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF666666"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="butt"
+        android:pathData="M3.4,10.9H26.6" />
+</vector>

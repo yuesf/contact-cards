@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/divider" />
-        </shape>
-    </item>
-    <item android:top="0.5dp">
-        <shape android:shape="rectangle">
-            <solid android:color="@color/bg_list" />
-        </shape>
-    </item>
-</layer-list>
+<!-- 底部导航：原版整块是 #F2F3F6，和上面的键盘面板同色连成一片，没有分隔线 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/bg_page" />
+</shape>
