@@ -381,9 +381,39 @@ class MainActivity : AppCompatActivity() {
             binding.tvCarrierSim2.text = name2
             binding.btnDialSim1.setOnClickListener { dial(slot1) }
             binding.btnDialSim2.setOnClickListener { dial(slot2) }
+            fitPillWidth()
         }
 
         binding.btnDial.setOnClickListener { dial(sims.firstOrNull()?.first ?: SimSlots.UNKNOWN) }
+    }
+
+    /**
+     * 双卡胶囊宽度自适应。
+     *
+     * 原版（FNE-AN00，423dp 宽）一个胶囊 127dp，左边到九宫格 17dp、右边到退格 14dp ——
+     * 那是「刚好塞满」，靠容器重叠实现的。换到窄屏（PZ261A 是 369dp）原尺寸就放不下：
+     * 两个胶囊 273dp + 两侧按钮直接顶在一起，退格压在胶囊上。
+     *
+     * 按两侧按钮的实际内边缘算可用区（九宫格图标右边 59dp、退格图标左边 屏宽-62.5dp），
+     * 各留 14dp 空隙，再扣中间 19dp 间距：
+     *
+     *   pillDp = (屏宽 - 168.5) / 2
+     *
+     * 423dp 得 127.25 ≈ 原版 127dp；369dp 得 100.25dp。上限仍然卡 127dp。
+     */
+    private fun fitPillWidth() {
+        val dm = resources.displayMetrics
+        val screenDp = dm.widthPixels / dm.density
+        val pillDp = minOf(127f, (screenDp - 168.5f) / 2f).coerceAtLeast(80f)
+        val w = (pillDp * dm.density).toInt()
+        listOf(binding.btnDialSim1, binding.btnDialSim2).forEach { pill ->
+            pill.layoutParams = pill.layoutParams.apply { width = w }
+        }
+        // 运营商名跟着缩，否则「中国联通」会把胶囊撑出圆角范围
+        val textMax = (pillDp - 30f).coerceAtLeast(40f)
+        listOf(binding.tvCarrierSim1, binding.tvCarrierSim2).forEach { tv ->
+            tv.maxWidth = (textMax * dm.density).toInt()
+        }
     }
 
     private fun dial(slot: Int) {
