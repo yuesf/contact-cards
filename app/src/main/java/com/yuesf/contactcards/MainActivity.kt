@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -18,31 +17,41 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.yuesf.contactcards.data.CallLogEntry
+import com.yuesf.contactcards.data.CallLogRepository
 import com.yuesf.contactcards.data.Contact
 import com.yuesf.contactcards.data.ContactRepository
 import com.yuesf.contactcards.databinding.ActivityMainBinding
+import com.yuesf.contactcards.ui.CallLogAdapter
 import com.yuesf.contactcards.ui.ContactAdapter
+import com.yuesf.contactcards.ui.MatchAdapter
 import com.yuesf.contactcards.ui.StickyHeaderDecoration
+import com.yuesf.contactcards.util.PhoneNumbers
+import com.yuesf.contactcards.util.Pinyin
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var adapter: ContactAdapter
+    private lateinit var contactAdapter: ContactAdapter
     private lateinit var favoriteAdapter: ContactAdapter
+    private lateinit var callLogAdapter: CallLogAdapter
+    private lateinit var matchAdapter: MatchAdapter
 
     private var contacts: List<Contact> = emptyList()
+    private var callLog: List<CallLogEntry> = emptyList()
+    private var t9Index: Map<Long, String> = emptyMap()
     private var loadedOnce = false
-    private val dialBuffer = StringBuilder()
-    private var currentTab = TAB_CONTACTS
 
-    private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                loadContacts()
-            } else {
-                showEmpty(true)
-            }
-        }
+    private val dialBuffer = StringBuilder()
+    private var currentTab = TAB_DIAL
+    private var lettersMode = false
+
+    /** 键盘每个键的「数字 / 字母」两个标签，切九宫格时互换字号。 */
+    private val keyLabels = ArrayList<Pair<TextView, TextView>>()
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { loadAll() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,27 +62,38 @@ class MainActivity : AppCompatActivity() {
         setupSearch()
         setupBottomNav()
         setupKeypad()
+        setupDialActions()
         showEmpty(false)
 
+        // 原版打开就停在「电话」页（通话记录 + 键盘），不是联系人页。
+        selectTab(TAB_DIAL)
+
         if (hasContactPermission()) {
-            loadContacts()
+            loadAll()
         } else {
-            permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+            requestPermissions()
         }
     }
 
     override fun onResume() {
         super.onResume()
-        // 从详情页改过收藏状态后回来要刷新，首次启动由 onCreate 负责加载。
-        if (loadedOnce && hasContactPermission()) loadContacts()
+        if (loadedOnce) loadAll()
+    }
+
+    private fun requestPermissions() {
+        permissionLauncher.launch(
+            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG),
+        )
     }
 
     private fun hasContactPermission() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) ==
             PackageManager.PERMISSION_GRANTED
 
+    // ---------------- 联系人页 ----------------
+
     private fun setupContactList() {
-        adapter = ContactAdapter(
+        contactAdapter = ContactAdapter(
             onContactClick = { openDetail(it.id) },
             onSpecialClick = { kind ->
                 val text = if (kind == ContactAdapter.SPECIAL_GROUP) "群组（示例未实现）" else "我的名片（示例未实现）"
@@ -81,18 +101,18 @@ class MainActivity : AppCompatActivity() {
             },
         )
         binding.rvContacts.layoutManager = LinearLayoutManager(this)
-        binding.rvContacts.adapter = adapter
-        binding.rvContacts.addItemDecoration(StickyHeaderDecoration(adapter))
+        binding.rvContacts.adapter = contactAdapter
+        binding.rvContacts.addItemDecoration(StickyHeaderDecoration(contactAdapter))
         binding.rvContacts.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 val position = (rv.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
-                binding.indexBar.setActive(adapter.letterAt(position))
+                binding.indexBar.setActive(contactAdapter.letterAt(position))
             }
         })
 
         binding.indexBar.onLetterSelected = { letter ->
             binding.indexBar.setActive(letter)
-            binding.rvContacts.scrollToPosition(adapter.positionOfLetter(letter))
+            binding.rvContacts.scrollToPosition(contactAdapter.positionOfLetter(letter))
         }
 
         favoriteAdapter = ContactAdapter(
@@ -109,15 +129,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupSearch() {
         binding.etSearch.doAfterTextChanged { text ->
-            adapter.submit(contacts, text?.toString().orEmpty())
+            contactAdapter.submit(contacts, text?.toString().orEmpty())
         }
     }
+
+    // ---------------- 页签 ----------------
 
     private fun setupBottomNav() {
         binding.navTabDial.setOnClickListener { selectTab(TAB_DIAL) }
         binding.navTabContacts.setOnClickListener { selectTab(TAB_CONTACTS) }
         binding.navTabFavorites.setOnClickListener { selectTab(TAB_FAVORITES) }
-        selectTab(TAB_CONTACTS)
     }
 
     private fun selectTab(tab: Int) {
@@ -136,63 +157,222 @@ class MainActivity : AppCompatActivity() {
         binding.tvNavFavorites.setTextColor(if (tab == TAB_FAVORITES) accent else normal)
     }
 
+    // ---------------- 电话页 ----------------
+
     private fun setupKeypad() {
-        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
-        keys.chunked(3).forEach { rowKeys ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowKeys.forEach { key ->
-                val cell = FrameLayout(this)
-                val keyView = TextView(this).apply {
-                    text = key
-                    textSize = 24f
+        val specs = listOf(
+            '1' to "", '2' to "ABC", '3' to "DEF",
+            '4' to "GHI", '5' to "JKL", '6' to "MNO",
+            '7' to "PQRS", '8' to "TUV", '9' to "WXYZ",
+            '*' to "(P)", '0' to "+", '#' to "(W)",
+        )
+
+        specs.chunked(3).forEach { rowSpecs ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(72),
+                )
+            }
+            rowSpecs.forEach { (digit, letters) ->
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    isClickable = true
+                    setOnClickListener { appendDigit(digit) }
+                }
+
+                val tvDigit = TextView(this).apply {
+                    text = digit.toString()
+                    textSize = 26f
+                    includeFontPadding = false
                     gravity = Gravity.CENTER
                     setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                    background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_key)
-                    isClickable = true
-                    setOnClickListener {
-                        dialBuffer.append(key)
-                        binding.tvDialNumber.text = dialBuffer.toString()
-                    }
-                    setOnLongClickListener {
-                        if (key == "0") {
-                            dialBuffer.append('+')
-                            binding.tvDialNumber.text = dialBuffer.toString()
-                            true
-                        } else {
-                            false
-                        }
+                }
+
+                val tvLetters = TextView(this).apply {
+                    text = letters
+                    textSize = 9.5f
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_tertiary))
+                    setPadding(0, dp(2), 0, 0)
+                }
+
+                cell.addView(tvDigit)
+                cell.addView(tvLetters)
+                row.addView(cell)
+                keyLabels.add(tvDigit to tvLetters)
+
+                if (digit == '0') {
+                    cell.setOnLongClickListener {
+                        appendChar('+')
+                        true
                     }
                 }
-                val size = dp(62)
-                cell.addView(keyView, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
-                val cellParams = LinearLayout.LayoutParams(0, dp(72), 1f)
-                row.addView(cell, cellParams)
             }
-            binding.keypad.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            binding.keypad.addView(row)
+        }
+        applyKeypadMode()
+    }
+
+    private fun setupDialActions() {
+        binding.btnDial.setOnClickListener { dial() }
+
+        binding.btnBackspace.setOnClickListener { backspace() }
+        binding.btnBackspace.setOnLongClickListener {
+            if (dialBuffer.isNotEmpty()) {
+                dialBuffer.setLength(0)
+                refreshDialState()
+            }
+            true
         }
 
-        binding.btnDial.setOnClickListener {
-            val number = dialBuffer.toString()
-            if (number.isEmpty()) {
-                Toast.makeText(this, "请输入号码", Toast.LENGTH_SHORT).show()
-            } else {
-                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
-            }
+        binding.btnT9.setOnClickListener {
+            lettersMode = !lettersMode
+            applyKeypadMode()
+        }
+
+        binding.btnDialMore.setOnClickListener {
+            Toast.makeText(this, "通话记录的更多操作", Toast.LENGTH_SHORT).show()
+        }
+
+        callLogAdapter = CallLogAdapter(
+            onCall = { entry -> startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.number}"))) },
+            onInfo = { entry ->
+                val id = entry.contactId
+                if (id != null) {
+                    openDetail(id)
+                } else {
+                    Toast.makeText(
+                        this,
+                        "${entry.number}\n${entry.location ?: getString(R.string.not_in_contacts)}",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+        )
+        binding.rvCallLog.layoutManager = LinearLayoutManager(this)
+        binding.rvCallLog.adapter = callLogAdapter
+
+        matchAdapter = MatchAdapter(onOpen = { openDetail(it.id) })
+        binding.rvMatch.layoutManager = LinearLayoutManager(this)
+        binding.rvMatch.adapter = matchAdapter
+
+        binding.tvCallLogEmpty.setOnClickListener {
+            if (!CallLogRepository.hasPermission(this)) requestPermissions()
         }
     }
 
-    private fun loadContacts() {
+    /** 九宫格按钮：在「数字大、字母小」和「字母大、数字小」之间切换。 */
+    private fun applyKeypadMode() {
+        keyLabels.forEach { (digit, letters) ->
+            digit.textSize = if (lettersMode) 11f else 26f
+            letters.textSize = if (lettersMode) 20f else 9.5f
+        }
+    }
+
+    private fun appendDigit(digit: Char) {
+        if (dialBuffer.length >= 20) return
+        appendChar(digit)
+    }
+
+    private fun appendChar(ch: Char) {
+        dialBuffer.append(ch)
+        refreshDialState()
+    }
+
+    private fun backspace() {
+        if (dialBuffer.isEmpty()) return
+        dialBuffer.setLength(dialBuffer.length - 1)
+        refreshDialState()
+    }
+
+    private fun dial() {
+        val number = dialBuffer.toString()
+        val uri = if (number.isEmpty()) Uri.parse("tel:") else Uri.parse("tel:$number")
+        startActivity(Intent(Intent.ACTION_DIAL, uri))
+    }
+
+    /** 输入为空 → 通话记录；有输入 → 大号码 + 号码匹配列表。 */
+    private fun refreshDialState() {
+        val typed = dialBuffer.toString()
+        val hasInput = typed.isNotEmpty()
+
+        binding.tvDialTitle.visibility = if (hasInput) View.GONE else View.VISIBLE
+        binding.tvDialNumber.visibility = if (hasInput) View.VISIBLE else View.GONE
+        binding.tvDialNumber.text = typed
+
+        binding.rvCallLog.visibility = if (hasInput) View.GONE else View.VISIBLE
+        binding.rvMatch.visibility = if (hasInput) View.VISIBLE else View.GONE
+
+        if (hasInput) {
+            binding.tvCallLogEmpty.visibility = View.GONE
+            matchAdapter.submit(findMatches(typed), typed)
+        } else {
+            updateCallLogEmpty()
+        }
+    }
+
+    private fun updateCallLogEmpty() {
+        val show = callLog.isEmpty()
+        binding.tvCallLogEmpty.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        binding.tvCallLogEmpty.text = if (CallLogRepository.hasPermission(this)) {
+            getString(R.string.call_log_empty)
+        } else {
+            getString(R.string.call_log_permission_tip) + "（点击授权）"
+        }
+    }
+
+    private fun findMatches(typed: String): List<MatchAdapter.Row> {
+        val strict = ArrayList<MatchAdapter.Row>()
+        val loose = ArrayList<MatchAdapter.Row>()
+        val digitsOnly = typed.all { it.isDigit() }
+        for (contact in contacts) {
+            val exact = contact.phones.firstOrNull {
+                PhoneNumbers.digits(it.number).contains(typed)
+            }
+            if (exact != null) {
+                strict.add(MatchAdapter.Row(contact, exact.number))
+                continue
+            }
+            // 数字模式同时按 T9 首字母搜（安爸 → 22）；含 * # 时不做 T9 匹配。
+            if (digitsOnly) {
+                val t9 = t9Index[contact.id]
+                if (t9 != null && t9.startsWith(typed)) {
+                    strict.add(MatchAdapter.Row(contact, contact.primaryNumber))
+                    continue
+                }
+            }
+            val fuzzy = contact.phones.firstOrNull { PhoneNumbers.looseMatch(it.number, typed) }
+            if (fuzzy != null) loose.add(MatchAdapter.Row(contact, fuzzy.number))
+        }
+        return (strict + loose).take(60)
+    }
+
+    // ---------------- 数据 ----------------
+
+    private fun loadAll() {
         Thread {
             try {
                 val loaded = ContactRepository.loadAll(applicationContext)
+                val logs = CallLogRepository.load(applicationContext, loaded)
+                val t9 = loaded.associate { it.id to Pinyin.t9Of(it.name) }
                 runOnUiThread {
                     loadedOnce = true
                     contacts = loaded
+                    callLog = logs
+                    t9Index = t9
                     binding.tvCount.text = "${loaded.size} 个联系人"
-                    adapter.submit(loaded, binding.etSearch.text?.toString().orEmpty())
+                    contactAdapter.submit(loaded, binding.etSearch.text?.toString().orEmpty())
                     favoriteAdapter.submit(loaded.filter { it.starred })
+                    callLogAdapter.submit(logs)
                     showEmpty(loaded.isEmpty())
                     binding.indexBar.setActive(loaded.firstOrNull()?.letter)
+                    refreshDialState()
                 }
             } catch (t: Throwable) {
                 val file = java.io.File(filesDir, "error.txt")
@@ -212,7 +392,7 @@ class MainActivity : AppCompatActivity() {
                 if (hasContactPermission()) "通讯录里还没有联系人" else getString(R.string.permission_tip) + "（点击授权）",
             )
             binding.tvEmpty.setOnClickListener {
-                if (!hasContactPermission()) permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                if (!hasContactPermission()) requestPermissions()
             }
         }
     }

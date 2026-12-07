@@ -87,11 +87,11 @@ object ContactRepository {
             }
         }
 
-        // 先按首字母分组（# 排最后），组内用中文 Collator 排序（zh 规则即拼音序）。
+        // 先按首字母分组（# 排最前，与索引条的 # 一致），组内用中文 Collator 排序（zh 规则即拼音序）。
         val collator = Collator.getInstance(Locale.CHINA)
         return result.sortedWith(Comparator { a, b ->
-            val aOther = if (a.letter == '#') 1 else 0
-            val bOther = if (b.letter == '#') 1 else 0
+            val aOther = if (a.letter == '#') 0 else 1
+            val bOther = if (b.letter == '#') 0 else 1
             when {
                 aOther != bOther -> aOther - bOther
                 a.letter != b.letter -> a.letter.compareTo(b.letter)

@@ -11,6 +11,13 @@
     <color name="nav_unselected">#FF8C8C8C</color>
     <color name="icon_dark">#FF191919</color>
 
+    <!-- 电话页（照原版取值，density 408 下实测） -->
+    <color name="text_tertiary">#FF666666</color>
+    <color name="missed_red">#FFD84B40</color>
+    <color name="call_green">#FF5ABF60</color>
+    <color name="keypad_bg">#FFF2F3F6</color>
+    <color name="line">#FFE5E5E5</color>
+
     <color name="avatar_1">#FFD899BA</color>
     <color name="avatar_2">#FF7A9FD0</color>
     <color name="avatar_3">#FFE0A284</color>

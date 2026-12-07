@@ -45,4 +45,25 @@ object Pinyin {
         cache[first] = result
         return result
     }
+
+    /**
+     * 姓名的 T9 码：逐字取首字母，再按九宫格映射成数字。
+     * 「安爸」→ ab → 22，所以拨号盘上按 22 就能搜到。
+     */
+    fun t9Of(name: String): String = buildString {
+        for (ch in name) {
+            if (ch.isWhitespace()) continue
+            when (val letter = letterOf(ch.toString())) {
+                in 'A'..'C' -> append('2')
+                in 'D'..'F' -> append('3')
+                in 'G'..'I' -> append('4')
+                in 'J'..'L' -> append('5')
+                in 'M'..'O' -> append('6')
+                in 'P'..'S' -> append('7')
+                in 'T'..'V' -> append('8')
+                in 'W'..'Z' -> append('9')
+                else -> Unit
+            }
+        }
+    }
 }
