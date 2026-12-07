@@ -304,10 +304,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="72dp">
 
-                    <!-- 整块可点（原版点击区远大于图标那 38x50px） -->
+                    <!-- 整块可点（原版点击区远大于图标那 38x50px）。
+                         宽度按原版图标中心反推：图标中心在屏宽 51.6dp 处，减去键盘面板 18dp 左内边距
+                         → 容器 67dp（中心 18+33.5），原来是 96dp、图标中心跑到 66dp，右移了 14dp 顶到胶囊上 -->
                     <FrameLayout
                         android:id="@+id/btnToggleKeypad"
-                        android:layout_width="96dp"
+                        android:layout_width="67dp"
                         android:layout_height="match_parent"
                         android:layout_gravity="start|center_vertical"
                         android:clickable="true"
@@ -323,17 +325,18 @@
                             android:src="@drawable/ic_keypad_grid" />
                     </FrameLayout>
 
-                    <!-- 退格靠右边距放，不占 1/3 格：双卡时两个胶囊到 348dp，退格中心要在 380dp 左右才不挤 -->
+                    <!-- 退格靠右边距放，不占 1/3 格。原版图标实测 54x38px（21dp 宽），
+                         中心在屏宽 371.6dp → 48dp 容器配 marginEnd 10dp -->
                     <FrameLayout
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
                         android:layout_gravity="end|center_vertical"
-                        android:layout_marginEnd="16dp">
+                        android:layout_marginEnd="10dp">
 
                         <ImageView
                             android:id="@+id/btnBackspace"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
+                            android:layout_width="23dp"
+                            android:layout_height="23dp"
                             android:layout_gravity="center"
                             android:contentDescription="@string/delete"
                             android:src="@drawable/ic_backspace" />
