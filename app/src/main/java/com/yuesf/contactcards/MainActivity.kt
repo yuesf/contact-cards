@@ -47,10 +47,9 @@ class MainActivity : AppCompatActivity() {
 
     private val dialBuffer = StringBuilder()
     private var currentTab = TAB_DIAL
-    private var lettersMode = false
 
-    /** 键盘每个键的「数字 / 字母」两个标签，切九宫格时互换字号。 */
-    private val keyLabels = ArrayList<Pair<TextView, TextView>>()
+    /** 拨号盘是否收起。原版收起后号码和匹配结果都留着，只是键盘整块消失、列表铺满。 */
+    private var keypadCollapsed = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -191,6 +190,9 @@ class MainActivity : AppCompatActivity() {
         )
         binding.ivNavFavorites.imageTintList = ColorStateList.valueOf(if (favoritesOn) accent else normal)
         binding.tvNavFavorites.setTextColor(if (favoritesOn) accent else normal)
+
+        // 收起态只有停在电话页时才露「展开拨号盘」按钮
+        updateShowKeypadButton()
     }
 
     // ---------------- 电话页 ----------------
@@ -246,7 +248,6 @@ class MainActivity : AppCompatActivity() {
                 cell.addView(tvDigit)
                 cell.addView(tvLetters)
                 row.addView(cell)
-                keyLabels.add(tvDigit to tvLetters)
 
                 if (digit == '0') {
                     cell.setOnLongClickListener {
@@ -257,7 +258,6 @@ class MainActivity : AppCompatActivity() {
             }
             binding.keypad.addView(row)
         }
-        applyKeypadMode()
     }
 
     private fun setupDialActions() {
@@ -272,10 +272,9 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
-        binding.btnT9.setOnClickListener {
-            lettersMode = !lettersMode
-            applyKeypadMode()
-        }
+        // 键盘最左那颗点阵按钮是「收起拨号盘」，不是 T9 切换。
+        binding.btnToggleKeypad.setOnClickListener { setKeypadCollapsed(true) }
+        binding.btnShowKeypad.setOnClickListener { setKeypadCollapsed(false) }
 
         binding.btnDialMore.setOnClickListener {
             Toast.makeText(this, "通话记录的更多操作", Toast.LENGTH_SHORT).show()
@@ -309,11 +308,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 九宫格按钮：在「数字大、字母小」和「字母大、数字小」之间切换。 */
-    private fun applyKeypadMode() {
-        keyLabels.forEach { (digit, letters) ->
-            digit.textSize = if (lettersMode) 11f else 26f
-            letters.textSize = if (lettersMode) 20f else 10.5f
-        }
+    /**
+     * 收起 / 展开拨号盘。
+     *
+     * 原版行为（FNE-AN00 实测）：
+     * - 收起后键盘整块消失，通话记录铺满，「电话」标题和已输入的号码都保持原样；
+     * - 右下角浮出 48dp 白色圆形按钮，再点一下键盘回来；
+     * - 状态在页签之间保持（切走再回来仍是收起态）。
+     */
+    private fun setKeypadCollapsed(collapsed: Boolean) {
+        keypadCollapsed = collapsed
+        binding.keypadPanel.visibility = if (collapsed) View.GONE else View.VISIBLE
+        binding.btnToggleKeypad.contentDescription =
+            getString(if (collapsed) R.string.expand_keypad else R.string.collapse_keypad)
+        updateShowKeypadButton()
+    }
+
+    private fun updateShowKeypadButton() {
+        val show = keypadCollapsed && currentTab == TAB_DIAL
+        binding.btnShowKeypad.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun appendDigit(digit: Char) {
@@ -344,6 +357,8 @@ class MainActivity : AppCompatActivity() {
         val hasInput = typed.isNotEmpty()
 
         binding.tvDialTitle.visibility = if (hasInput) View.GONE else View.VISIBLE
+        // 原版进输入态后标题和右上角三点一起让位，只留号码
+        binding.btnDialMore.visibility = if (hasInput) View.GONE else View.VISIBLE
         binding.tvDialNumber.visibility = if (hasInput) View.VISIBLE else View.GONE
         binding.tvDialNumber.text = typed
 

@@ -304,17 +304,22 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <!-- 整格都可点（原版点击区 = 1/3 格，不是图标那 38x50px） -->
                     <FrameLayout
+                        android:id="@+id/btnToggleKeypad"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:layout_weight="1">
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:contentDescription="@string/collapse_keypad"
+                        android:focusable="true">
 
+                        <!-- 点一下键盘整块消失、通话记录铺满，右下角冒出白色圆形按钮再展开回来。 -->
                         <ImageView
-                            android:id="@+id/btnT9"
-                            android:layout_width="21dp"
-                            android:layout_height="24dp"
+                            android:layout_width="15dp"
+                            android:layout_height="19.5dp"
                             android:layout_gravity="center"
-                            android:contentDescription="@string/tab_dial"
+                            android:contentDescription="@string/collapse_keypad"
                             android:src="@drawable/ic_keypad_grid" />
                     </FrameLayout>
 
@@ -356,6 +361,22 @@
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <!-- 收起键盘后浮在通话记录右下角的「展开拨号盘」按钮。
+             原版实测：48dp 圆形白底 + 柔和阴影，距内容区右/下各 24dp。 -->
+        <ImageView
+            android:id="@+id/btnShowKeypad"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="24dp"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/bg_keypad_fab"
+            android:contentDescription="@string/expand_keypad"
+            android:elevation="6dp"
+            android:scaleType="center"
+            android:src="@drawable/ic_keypad_grid"
+            android:visibility="gone" />
     </FrameLayout>
 
     <LinearLayout

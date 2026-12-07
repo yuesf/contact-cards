@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 「展开拨号盘」悬浮按钮的底：纯白圆 + elevation 投影（原版就是白圆 + 柔和阴影，没有描边）。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/bg_list" />
+</shape>

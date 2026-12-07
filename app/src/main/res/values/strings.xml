@@ -21,6 +21,8 @@
     <string name="call_log_permission_tip">开启通话记录权限后显示最近通话</string>
     <string name="call_log_empty">暂无通话记录</string>
     <string name="delete">删除</string>
+    <string name="collapse_keypad">收起拨号盘</string>
+    <string name="expand_keypad">展开拨号盘</string>
     <string name="not_in_contacts">不在通讯录</string>
     <string name="sms">发短信</string>
 </resources>
