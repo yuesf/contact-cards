@@ -21,6 +21,7 @@ import com.yuesf.contactcards.databinding.ActivityDetailBinding
 import com.yuesf.contactcards.databinding.ItemInfoCardBinding
 import com.yuesf.contactcards.databinding.ItemPhoneCardBinding
 import com.yuesf.contactcards.util.Avatars
+import com.yuesf.contactcards.util.CallLauncher
 
 class ContactDetailActivity : AppCompatActivity() {
 
@@ -157,7 +158,7 @@ class ContactDetailActivity : AppCompatActivity() {
     }
 
     private fun dial(number: String) {
-        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(number)}")))
+        CallLauncher.call(this, number)
     }
 
     private fun sms(number: String) {

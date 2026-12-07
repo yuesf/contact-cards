@@ -50,6 +50,13 @@ object CallLogRepository {
      */
     private const val LIMIT = 10_000
 
+    /** 卡槽归属。
+     *
+     * 公开 SDK 里 `CallLog.Calls.SUBSCRIPTION_ID` 是隐藏字段，只能写字面量；
+     * 荣耀那套 provider **只认这一列**，`phone_account_id` 会报 Invalid column（实测）。
+     */
+    private const val COL_SUBSCRIPTION_ID = "subscription_id"
+
     /** CallLog.Calls.FEATURES，API 30 起才有，老系统查了会抛异常。 */
     private const val COL_FEATURES = "features"
 
@@ -72,9 +79,11 @@ object CallLogRepository {
         }
 
         val result = ArrayList<CallLogEntry>()
+        // 与 result 一一对应的原始 subscription_id，读完统一决定怎么翻卡槽。
+        val rawSubIds = ArrayList<Int>()
         val withFeatures = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-        // 卡槽映射只在双卡时才有意义，单卡白算一遍没收益。
-        val slotOfAccount = if (SimSlots.isDualSim(context)) SimSlots.accountSlots(context) else emptyMap()
+        // 只有双卡才需要算卡槽，单卡白算一遍没收益。
+        val dualSim = SimSlots.isDualSim(context)
         val projection = buildList {
             add(CallLog.Calls._ID)
             add(CallLog.Calls.NUMBER)
@@ -82,7 +91,7 @@ object CallLogRepository {
             add(CallLog.Calls.TYPE)
             add(CallLog.Calls.DATE)
             add(CallLog.Calls.GEOCODED_LOCATION)
-            add(CallLog.Calls.PHONE_ACCOUNT_ID)
+            add(COL_SUBSCRIPTION_ID)
             if (withFeatures) add(COL_FEATURES)
         }.toTypedArray()
         context.contentResolver.query(
@@ -100,7 +109,7 @@ object CallLogRepository {
             val iLocation = cursor.getColumnIndexOrThrow(CallLog.Calls.GEOCODED_LOCATION)
             val iFeatures = if (withFeatures) cursor.getColumnIndex(COL_FEATURES) else -1
             // 用不抛异常的 getColumnIndex：荣耀那套 provider 对陌生列直接报 Invalid column。
-            val iAccount = cursor.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+            val iSub = cursor.getColumnIndex(COL_SUBSCRIPTION_ID)
             while (cursor.moveToNext() && result.size < LIMIT) {
                 val number = cursor.getString(iNumber) ?: continue
                 if (number.isBlank()) continue
@@ -111,11 +120,8 @@ object CallLogRepository {
                 } else {
                     0
                 }
-                val account = if (iAccount >= 0 && !cursor.isNull(iAccount)) {
-                    cursor.getString(iAccount)
-                } else {
-                    null
-                }
+                val subId = if (iSub >= 0 && !cursor.isNull(iSub)) cursor.getInt(iSub) else -1
+                rawSubIds.add(subId)
                 result.add(
                     CallLogEntry(
                         id = cursor.getLong(iId),
@@ -126,11 +132,38 @@ object CallLogRepository {
                         location = cursor.getString(iLocation)?.takeIf { it.isNotBlank() },
                         contactId = matched?.id,
                         hasHd = features and FEATURE_HD_CALL != 0,
-                        simSlot = account?.let { slotOfAccount[it] } ?: SimSlots.UNKNOWN,
                     ),
                 )
             }
         }
+        if (dualSim) resolveSimSlots(context, result, rawSubIds)
         return result
+    }
+
+    /**
+     * 把 `subscription_id` 翻成卡槽。
+     *
+     * 这个字段的语义两头不一样：AOSP 存 subscriptionId（通常 1、2），
+     * 荣耀存的是**槽位本身**（0、1）。只看单条记录分不出来，所以看整个值域：
+     * 最大值落在 `0 until 卡数` 里就当槽位用，否则按 subId 去订阅表里查。
+     *
+     * 这条规则是被实测逼出来的：先前一律按 subId 解析，荣耀上 `subscription_id=1`
+     * 会被认成「subId 为 1 的卡」（正好是卡槽 0 的联通），结果整屏全标成卡1。
+     */
+    private fun resolveSimSlots(
+        context: Context,
+        entries: MutableList<CallLogEntry>,
+        rawSubIds: List<Int>,
+    ) {
+        if (entries.isEmpty()) return
+        val cardCount = SimSlots.carriers(context).size
+        if (cardCount <= 1) return
+        val maxRaw = rawSubIds.filter { it >= 0 }.maxOrNull() ?: return
+        val asSlot = maxRaw < cardCount
+        for (i in entries.indices) {
+            val raw = rawSubIds[i]
+            val slot = if (asSlot) raw else SimSlots.slotForSubscriptionId(context, raw)
+            if (slot != SimSlots.UNKNOWN) entries[i] = entries[i].copy(simSlot = slot)
+        }
     }
 }

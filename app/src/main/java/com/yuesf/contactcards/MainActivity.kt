@@ -30,6 +30,7 @@ import com.yuesf.contactcards.ui.MatchAdapter
 import com.yuesf.contactcards.ui.ContactDividerDecoration
 import com.yuesf.contactcards.ui.FavoriteAdapter
 import com.yuesf.contactcards.ui.StickyHeaderDecoration
+import com.yuesf.contactcards.util.CallLauncher
 import com.yuesf.contactcards.util.PhoneNumbers
 import com.yuesf.contactcards.util.Pinyin
 
@@ -51,6 +52,9 @@ class MainActivity : AppCompatActivity() {
 
     /** 拨号盘是否收起。原版收起后号码和匹配结果都留着，只是键盘整块消失、列表铺满。 */
     private var keypadCollapsed = false
+
+    /** 可打电话的卡：槽位 + 运营商名。双卡时键盘底部要拆成两个胶囊，一个键一张卡。 */
+    private var sims: List<Pair<Int, String>> = emptyList()
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -89,6 +93,7 @@ class MainActivity : AppCompatActivity() {
                 Manifest.permission.READ_CONTACTS,
                 Manifest.permission.READ_CALL_LOG,
                 Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.CALL_PHONE,
             ),
         )
     }
@@ -266,7 +271,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupDialActions() {
-        binding.btnDial.setOnClickListener { dial() }
+        refreshSimButtons()
 
         binding.btnBackspace.setOnClickListener { backspace() }
         binding.btnBackspace.setOnLongClickListener {
@@ -286,7 +291,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         callLogAdapter = CallLogAdapter(
-            onCall = { entry -> startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.number}"))) },
+            onCall = { entry -> callWithPicker(entry.number) },
             onInfo = { entry ->
                 val id = entry.contactId
                 if (id != null) {
@@ -307,7 +312,7 @@ class MainActivity : AppCompatActivity() {
             onOpenContact = { openDetail(it.id) },
             onOpenNumber = { row ->
                 // 纯号码项（只在通话记录里）：点一下照原版直接拨号
-                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${row.number}")))
+                callWithPicker(row.number)
             },
         )
         binding.rvMatch.layoutManager = LinearLayoutManager(this)
@@ -355,10 +360,46 @@ class MainActivity : AppCompatActivity() {
         refreshDialState()
     }
 
-    private fun dial() {
+    /**
+     * 按当前卡数重建底部拨号键。
+     *
+     * 单卡：一个绿色圆形键，点了直接拨。
+     * 双卡：拆成两个胶囊（原版就是这样），一个键固定一张卡，点了就用那张卡拨 ——
+     * 所以「输入号码后直接拨打」和「选卡」是同一个动作，不用再弹框。
+     */
+    private fun refreshSimButtons() {
+        sims = SimSlots.carriers(this)
+        val dual = sims.size > 1
+
+        binding.btnDial.visibility = if (dual) View.GONE else View.VISIBLE
+        binding.dialDual.visibility = if (dual) View.VISIBLE else View.GONE
+
+        if (dual) {
+            val (slot1, name1) = sims[0]
+            val (slot2, name2) = sims[1]
+            binding.tvCarrierSim1.text = name1
+            binding.tvCarrierSim2.text = name2
+            binding.btnDialSim1.setOnClickListener { dial(slot1) }
+            binding.btnDialSim2.setOnClickListener { dial(slot2) }
+        }
+
+        binding.btnDial.setOnClickListener { dial(sims.firstOrNull()?.first ?: SimSlots.UNKNOWN) }
+    }
+
+    private fun dial(slot: Int) {
         val number = dialBuffer.toString()
-        val uri = if (number.isEmpty()) Uri.parse("tel:") else Uri.parse("tel:$number")
-        startActivity(Intent(Intent.ACTION_DIAL, uri))
+        // 本来就在拨号页，空号码没有可拨的东西。
+        if (number.isBlank()) return
+        CallLauncher.place(this, number, slot)
+    }
+
+    /**
+     * 从通话记录 / 匹配列表拨号。
+     *
+     * 双卡时问一句用哪张卡 —— 这两处没有「一个键一张卡」的形态，不问就不知道该走哪张。
+     */
+    private fun callWithPicker(number: String) {
+        CallLauncher.call(this, number)
     }
 
     /** 输入为空 → 通话记录；有输入 → 大号码 + 号码匹配列表。 */
@@ -503,6 +544,8 @@ class MainActivity : AppCompatActivity() {
                         logs.take(CALL_LOG_DISPLAY_LIMIT),
                         SimSlots.isDualSim(this@MainActivity),
                     )
+                    // 授权 READ_PHONE_STATE 之后才会拿到卡，这里补一次刷新。
+                    refreshSimButtons()
                     showEmpty(loaded.isEmpty())
                     binding.indexBar.setActive(loaded.firstOrNull()?.letter)
                     refreshDialState()

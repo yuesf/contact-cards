@@ -10,9 +10,9 @@
 
 ## 截图
 
-| 电话（默认页） | 输入号码 | 收起键盘 | 联系人 | 详情 | 收藏 |
-|---|---|---|---|---|---|
-| ![](screenshots/01-电话-通话记录.png) | ![](screenshots/02-电话-输入号码.png) | ![](screenshots/06-电话-收起键盘.png) | ![](screenshots/03-联系人列表.png) | ![](screenshots/04-详情卡片.png) | ![](screenshots/05-收藏.png) |
+| 电话（默认页） | 输入号码 | 收起键盘 | 双卡拨号键 | 卡标识 | 联系人 | 详情 | 收藏 |
+|---|---|---|---|---|---|---|---|
+| ![](screenshots/01-电话-通话记录.png) | ![](screenshots/02-电话-输入号码.png) | ![](screenshots/06-电话-收起键盘.png) | ![](screenshots/14-双卡-双拨号键.png) | ![](screenshots/16-双卡-卡标识.png) | ![](screenshots/03-联系人列表.png) | ![](screenshots/04-详情卡片.png) | ![](screenshots/05-收藏.png) |
 
 ## 已实现的功能
 
@@ -26,6 +26,10 @@
 - **键盘**：3×4 键位带字母标注，`1` 键下方是语音信箱小图标（两个圈，不是字母），`*`/`0`/`#` 带 (P)/+/(W)，
   绿色拨号键、退格（长按清空）；**左下九宫格按钮是「收起拨号盘」**——点一下键盘整块消失、通话记录铺满，
   右下角浮出 48dp 白色圆形按钮（`展开拨号盘`）再点回来，号码和匹配结果全程保留
+- **双卡**：底部拨号键从「一个绿圆」变成**两个绿色胶囊**，各自固定一张卡（写运营商名 + `HD` 标，
+  尺寸对齐原版 127×47dp / 间距 19dp / 整体居中），**点哪个就用哪张卡拨出去**，不再问也不用切
+- **直接拨号**：输入号码后按胶囊直接发起通话（`ACTION_CALL`），不再跳系统拨号页；
+  通话记录、匹配列表、详情页拨号时若为双卡会先问一句用哪张卡
 - **联系人列表**：按拼音全拼分组（`#` 组在最前），中英混排顺序与系统通讯录一致，
   A–Z 索引条可拖动跳转、当前分组字母高亮成蓝色，分组标题悬浮
 - **搜索**：按姓名、全拼、首字母、号码实时过滤，搜索时隐藏「群组 / 我的名片」入口
@@ -43,8 +47,8 @@
 | 号码标注库（黄页） | 原版匹配列表里的「广荣百货店」「酱柏年酒业」「骚扰电话\|已被您标记」来自荣耀的号码标注库，本实现只有 provider 的归属地（`江苏南京`、`上海`）。也正因为有这层过滤，原版列出的纯号码项比本实现少 |
 | 收藏页置顶条 | 原版顶部有一条不带副标题的置顶收藏（杨翠），下面是「常用」分组；本实现只有「常用」一档 |
 | 通话记录合并（同一号码连续通话折叠成一条带次数） | 未做，逐条平铺（最多 300 条） |
-| 去电/挂断界面 | 未做，拨号走系统 `ACTION_DIAL`；**选卡交给系统拨号器**（它自带「卡 1 ⇅」下拉），本实现不接管 |
-| 双卡下的拨号偏好（每次询问 / 默认卡） | 未做，同上交给系统 |
+| 去电/挂断界面 | 用系统的 `InCallActivity`，本实现不自绘 |
+| 双卡下的拨号偏好（每次询问 / 记住上次用哪张） | 未做：键盘上「一个键固定一张卡」，不需要偏好；列表/详情页每次都问 |
 | 名片扫描、RCS 状态、车机版、桌面卡片 | 未做（原件里是 200+ 类的独立模块） |
 | 沉浸式状态栏、毛玻璃动效 | 未做 |
 
@@ -178,26 +182,60 @@ hasHd = features and FEATURE_HD_CALL != 0
 > 「骚扰电话|已被您标记」，不是通话记录的 `geocoded_location`。所以原版列出的纯号码项更少、信息更足；
 > 本实现用通话记录近似，结果会多一些、副标题只有归属地。
 
-### 7. 双卡：靠 `phone_account_id` 反查卡槽
+### 7. 双卡：`subscription_id` 的语义两头不一样
 
-通话记录本身不存「哪张卡」，只存 `phone_account_id`，它是 `PhoneAccountHandle` 的 id。
-普通 SIM 卡这个值就是 **subscriptionId 的字符串形式**（`"1"` / `"2"`），中国电信的卡偶尔给 **ICCID**。
-所以 `SimSlots` 把两种键都建进映射，命中哪个算哪个：
+通话记录不存「哪张卡」。标准做法是查 `phone_account_id`（`PhoneAccountHandle` 的 id），
+但**荣耀那套 provider 不认这一列**，直接 `Invalid column phone_account_id`（`content query` 实测报错）。
+它认的是 `subscription_id`：
 
-```kotlin
-// SimSlots.accountSlots()
-map[info.subscriptionId.toString()] = info.simSlotIndex   // "1" -> 0
-info.iccId?.takeIf { it.isNotBlank() }?.let { map[it] = info.simSlotIndex }  // 电信兜底
+```bash
+$ adb shell content query --uri content://call_log/calls --projection "subscription_id"
+Row: 0 subscription_id=0
+Row: 1 subscription_id=0
+Row: 2 subscription_id=1
 ```
 
-- `activeSubscriptionInfoList` 要 **`READ_PHONE_STATE`**；没授权就返回空表，列表退化成不标卡，不会崩
-- 只在 `isDualSim()`（激活卡 > 1）时才标 —— 单卡标「卡1」纯属噪音
-- 标签样式是**细描边小圆角框 + 灰色 7sp**，和 `HD` 那个实心灰方块区分开，避免连成一片
+分布 **3254 : 2451**，正好是两张卡。坑在于这个字段的含义不统一：
 
-实测（PZ261A，联通槽0 + 移动槽1，5600+ 条记录）：翻 5 屏统计 `卡1` 出现 33 次、`卡2` 出现 14 次，
-映射不是写死成卡1。**首屏 9 条全是卡1**，因为最近的通话确实都走卡1，别误判成 bug。
+| ROM | 存的东西 | 值 |
+|---|---|---|
+| AOSP / StepX | subscriptionId | 通常 1、2 |
+| 荣耀 MagicOS | **卡槽下标** | 0、1 |
 
-选卡这一步没接管：点击记录/号码仍是 `ACTION_DIAL`，跳到系统拨号器，它左上角自带「卡 1 ⇅」下拉。
+只看单条记录分不出来。所以读完整个 cursor 再看值域：**最大值落在 `0 until 卡数` 里就当槽位用，
+否则按 subId 去订阅表里查**（`CallLogRepository.resolveSimSlots`）。
+
+这条规则是被实测打出来的：先前一律当 subId 解析，荣耀上 `subscription_id=1` 被认成
+「subId 为 1 的那张卡」——正好是卡槽 0 的联通，于是整屏全标成卡1，翻三屏都见不到卡2。
+改成先判值域之后，首屏立刻出现 `卡2`。
+
+标签样式用的是细描边小圆角框 + 7sp 灰字，和实心灰的 `HD` 方标区分开，避免两个方块连成一片。
+
+### 8. 双卡拨号键：不接管通话就用不上指定的卡
+
+原版双卡时底部是**两个胶囊**（左联通右移动），一个键对应一张卡。尺寸实测：
+左胶囊 `x 193–515`、右胶囊 `x 564–886`、`y 2062–2181` → **127×47dp，间距 19dp，整体水平居中**
+（1080×2400 @408dpi，2.55 px/dp）。
+
+> 先踩过一次：拿 1080×2670 @520dpi 的机器按 3.25 换算成 99×37dp，做出来明显小一圈。
+> **量 dp 之前先确认当前连的是哪台机**，两台机差 25% 看着只是「稍微小一点」，实际全错。
+
+指定卡靠 `EXTRA_PHONE_ACCOUNT_HANDLE`，但 `TelecomManager.getCallCapablePhoneAccounts()`
+是 @SystemApi，普通应用拿不到列表，只能按 AOSP 固定组件名自己构造：
+
+```kotlin
+PhoneAccountHandle(
+    ComponentName("com.android.phone", "com.android.services.telephony.TelephonyConnectionService"),
+    subscriptionId.toString(),
+)
+```
+
+`EXTRA_PHONE_ACCOUNT_HANDLE` 常量本身也是 @SystemApi（取不到），值写死为
+`"android.telecom.extra.PHONE_ACCOUNT_HANDLE"`。传给 `ACTION_CALL` 实测生效 ——
+点「中国移动」拨出后，`dumpsys telecom` 里 `Target PhoneAccount ... (CMCC)`，通话记录标 `卡2`；
+点「中国联通」则是 `(China Unicom)` / `卡1`。
+
+没给 `CALL_PHONE` 权限时自动退回 `ACTION_DIAL`（跳系统拨号页），不会点了没反应。
 
 ## 实测性能（本机 196 个联系人）
 
@@ -238,6 +276,8 @@ adb shell pm grant com.yuesf.contactcards android.permission.WRITE_CONTACTS
 adb shell pm grant com.yuesf.contactcards android.permission.READ_CALL_LOG
 # 双卡标识要用：不给也能跑，只是列表不标「卡1/卡2」
 adb shell pm grant com.yuesf.contactcards android.permission.READ_PHONE_STATE
+# 直接拨号要用：不给会退回跳系统拨号页
+adb shell pm grant com.yuesf.contactcards android.permission.CALL_PHONE
 ```
 
 ## 视觉参数（逐项从原版截图量出来的）

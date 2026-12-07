@@ -298,18 +298,18 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
 
-                <LinearLayout
+                <!-- 拨号行：单卡是一个绿色圆形键，双卡拆成两个胶囊各管一张卡（原版实测 323x120px @520dpi，
+                     即 99x37dp，间距 48px≈15dp，两个胶囊整体水平居中） -->
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="72dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_height="72dp">
 
-                    <!-- 整格都可点（原版点击区 = 1/3 格，不是图标那 38x50px） -->
+                    <!-- 整块可点（原版点击区远大于图标那 38x50px） -->
                     <FrameLayout
                         android:id="@+id/btnToggleKeypad"
-                        android:layout_width="0dp"
+                        android:layout_width="96dp"
                         android:layout_height="match_parent"
-                        android:layout_weight="1"
+                        android:layout_gravity="start|center_vertical"
                         android:clickable="true"
                         android:contentDescription="@string/collapse_keypad"
                         android:focusable="true">
@@ -323,32 +323,12 @@
                             android:src="@drawable/ic_keypad_grid" />
                     </FrameLayout>
 
+                    <!-- 退格靠右边距放，不占 1/3 格：双卡时两个胶囊到 348dp，退格中心要在 380dp 左右才不挤 -->
                     <FrameLayout
-                        android:layout_width="0dp"
+                        android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:layout_weight="1">
-
-                        <FrameLayout
-                            android:id="@+id/btnDial"
-                            android:layout_width="66dp"
-                            android:layout_height="66dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/bg_call_button">
-
-                            <ImageView
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="@string/call"
-                                android:src="@drawable/ic_nav_phone"
-                                app:tint="@color/bg_list" />
-                        </FrameLayout>
-                    </FrameLayout>
-
-                    <FrameLayout
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1">
+                        android:layout_gravity="end|center_vertical"
+                        android:layout_marginEnd="16dp">
 
                         <ImageView
                             android:id="@+id/btnBackspace"
@@ -358,7 +338,114 @@
                             android:contentDescription="@string/delete"
                             android:src="@drawable/ic_backspace" />
                     </FrameLayout>
-                </LinearLayout>
+
+                    <!-- 单卡：一个圆形拨号键 -->
+                    <FrameLayout
+                        android:id="@+id/btnDial"
+                        android:layout_width="66dp"
+                        android:layout_height="66dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_call_button">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@string/call"
+                            android:src="@drawable/ic_nav_phone"
+                            app:tint="@color/bg_list" />
+                    </FrameLayout>
+
+                    <!-- 双卡：两个胶囊，点哪个就用哪张卡拨出去 -->
+                    <LinearLayout
+                        android:id="@+id/dialDual"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:id="@+id/btnDialSim1"
+                            android:layout_width="127dp"
+                            android:layout_height="47dp"
+                            android:background="@drawable/bg_call_pill"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvHdSim1"
+                                android:layout_width="wrap_content"
+                                android:layout_height="12dp"
+                                android:layout_marginEnd="4dp"
+                                android:background="@drawable/bg_hd_on_green"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:minWidth="12dp"
+                                android:paddingStart="1dp"
+                                android:paddingEnd="1dp"
+                                android:text="@string/hd_badge"
+                                android:textColor="@color/bg_list"
+                                android:textSize="7sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvCarrierSim1"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:maxWidth="92dp"
+                                android:textColor="@color/bg_list"
+                                android:textSize="17sp" />
+                        </LinearLayout>
+
+                        <Space
+                            android:layout_width="19dp"
+                            android:layout_height="1dp" />
+
+                        <LinearLayout
+                            android:id="@+id/btnDialSim2"
+                            android:layout_width="127dp"
+                            android:layout_height="47dp"
+                            android:background="@drawable/bg_call_pill"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvHdSim2"
+                                android:layout_width="wrap_content"
+                                android:layout_height="12dp"
+                                android:layout_marginEnd="4dp"
+                                android:background="@drawable/bg_hd_on_green"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:minWidth="12dp"
+                                android:paddingStart="1dp"
+                                android:paddingEnd="1dp"
+                                android:text="@string/hd_badge"
+                                android:textColor="@color/bg_list"
+                                android:textSize="7sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvCarrierSim2"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:maxWidth="92dp"
+                                android:textColor="@color/bg_list"
+                                android:textSize="17sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </FrameLayout>
             </LinearLayout>
         </LinearLayout>
 
