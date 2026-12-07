@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 系统原版通话记录里没有联系人时的默认头像：灰底 + 白色人形剪影。
+     画在一个 vector 里，避免 layer-list 叠 vector 在低版本上的兼容问题。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <path
+        android:fillColor="#C6CAD0"
+        android:pathData="M24,0A24,24 0 1,1 24,48A24,24 0 1,1 24,0Z" />
+
+    <!-- 头 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,13.5A6.5,6.5 0 1,1 24,26.5A6.5,6.5 0 1,1 24,13.5Z" />
+
+    <!-- 肩：一个上凸的弧，底边贴到圆外沿由父级圆形裁切观感处理 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,29C16.5,29 12,33.2 11.2,39.2C14.6,43.9 19,46.5 24,46.5C29,46.5 33.4,43.9 36.8,39.2C36,33.2 31.5,29 24,29Z" />
+</vector>

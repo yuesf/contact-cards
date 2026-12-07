@@ -11,22 +11,33 @@
         android:layout_height="64dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16.5dp"
+        android:paddingStart="21.5dp"
         android:paddingEnd="23dp">
 
+        <!-- 原版号码前是圆形头像：无联系人=灰底白剪影，有联系人=彩色底首字。
+             头像直径 37dp，左边距 21.5dp，到文字 16dp —— 文字起点 74.5dp，
+             和系统原版逐像素对齐（原版截图量得文字起点 74.5dp）。 -->
         <FrameLayout
-            android:layout_width="28dp"
-            android:layout_height="match_parent">
+            android:layout_width="37dp"
+            android:layout_height="37dp"
+            android:layout_marginEnd="16dp">
 
-            <!-- 原版的通话类型图标跟首行文字对齐，不是行内垂直居中 -->
             <ImageView
-                android:id="@+id/ivType"
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:layout_gravity="start|top"
-                android:layout_marginTop="13dp"
+                android:id="@+id/ivAvatar"
+                android:layout_width="37dp"
+                android:layout_height="37dp"
                 android:contentDescription="@null"
-                android:visibility="invisible" />
+                android:src="@drawable/ic_avatar_default" />
+
+            <TextView
+                android:id="@+id/tvAvatarInitial"
+                android:layout_width="37dp"
+                android:layout_height="37dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/bg_list"
+                android:textSize="18sp"
+                android:visibility="gone" />
         </FrameLayout>
 
         <LinearLayout
@@ -53,6 +64,16 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <!-- 通话类型箭头移到第二行、和号码左对齐（原来挂在头像位置、与首行对齐，
+                     是旧版没有头像时的做法；原版是「箭头 + 卡号 + 归属地」同一行） -->
+                <ImageView
+                    android:id="@+id/ivType"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_marginEnd="5dp"
+                    android:contentDescription="@null"
+                    android:visibility="invisible" />
 
                 <TextView
                     android:id="@+id/tvSim"
@@ -121,6 +142,6 @@
         android:id="@+id/divider"
         android:layout_width="match_parent"
         android:layout_height="0.5dp"
-        android:layout_marginStart="46dp"
+        android:layout_marginStart="74.5dp"
         android:background="@color/line" />
 </LinearLayout>

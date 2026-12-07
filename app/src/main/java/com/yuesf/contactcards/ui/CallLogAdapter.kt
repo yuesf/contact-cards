@@ -1,5 +1,7 @@
 package com.yuesf.contactcards.ui
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -51,6 +53,22 @@ class CallLogAdapter(
             val context = binding.root.context
             val title = entry.name ?: PhoneNumbers.format(entry.number)
             binding.tvTitle.text = title
+
+            // 号码前的圆形头像，和系统原版一致：没联系人是灰底白剪影，
+            // 有联系人是彩色底 + 名字首字（颜色按名字散列，保证同一个人每次颜色相同）。
+            val name = entry.name
+            if (name.isNullOrBlank()) {
+                binding.ivAvatar.visibility = View.VISIBLE
+                binding.tvAvatarInitial.visibility = View.GONE
+            } else {
+                binding.ivAvatar.visibility = View.GONE
+                binding.tvAvatarInitial.visibility = View.VISIBLE
+                binding.tvAvatarInitial.text = name.trim().take(1)
+                binding.tvAvatarInitial.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(avatarColor(name))
+                }
+            }
             binding.tvTitle.setTextColor(
                 ContextCompat.getColor(
                     context,
@@ -69,8 +87,9 @@ class CallLogAdapter(
             val showSim = dualSim && entry.simSlot != SimSlots.UNKNOWN
             binding.tvSim.visibility = if (showSim) View.VISIBLE else View.GONE
             if (showSim) binding.tvSim.text = SimSlots.label(entry.simSlot)
+            val hasType = entry.isIncoming || entry.isOutgoing
             binding.subtitleRow.visibility =
-                if (subtitle.isEmpty() && !showSim) View.GONE else View.VISIBLE
+                if (subtitle.isEmpty() && !showSim && !hasType) View.GONE else View.VISIBLE
             // 原版在有 VoLTE 的通话记录前挂一个灰色「HD」小方块。
             binding.tvHd.visibility = if (entry.hasHd) View.VISIBLE else View.GONE
 
@@ -95,6 +114,19 @@ class CallLogAdapter(
             binding.root.setOnClickListener { onCall(entry) }
             binding.ivInfo.setOnClickListener { onInfo(entry) }
         }
+    }
+
+    /** 联系人头像底色：按名字散列到一组固定色，同一个人稳定显示同一个颜色。 */
+    private fun avatarColor(name: String): Int {
+        val palette = intArrayOf(
+            Color.parseColor("#E8A33D"), // 黄
+            Color.parseColor("#D95C4E"), // 红
+            Color.parseColor("#DE7A3F"), // 橙
+            Color.parseColor("#5B8FD9"), // 蓝
+            Color.parseColor("#6C9C63"), // 绿
+            Color.parseColor("#9B6BC4"), // 紫
+        )
+        return palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
     }
 
     private fun formatDate(timestamp: Long): String {
