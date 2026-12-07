@@ -207,6 +207,24 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- 电话页 ----------------
 
+    /**
+     * 键行高度按键宽算，不写死 72dp。
+     *
+     * 原版（FNE-AN00，423dp 宽）键是 129×71dp，宽高比 1.82:1。把这个比值搬到窄屏：
+     * PZ261A 只有 369dp 宽，键宽 111dp，写死 72dp 就成了近正方形，整块键盘 390dp、
+     * 占屏高 47.5%，列表被压得只剩三行。
+     *
+     * 按比例算：111 / 1.82 = 61dp → 键盘 346dp、占 42%，和原版的占屏比例也对上了。
+     * 423dp 那台算出来 71dp，与写死时的还原度一致，不会两头崩。
+     */
+    private fun keyRowHeightPx(): Int {
+        val dm = resources.displayMetrics
+        val screenDp = dm.widthPixels / dm.density
+        val keyWidthDp = (screenDp - 36f) / 3f      // 面板左右各 18dp padding
+        val rowDp = (keyWidthDp / 1.82f).coerceIn(52f, 72f)
+        return (rowDp * dm.density).toInt()
+    }
+
     private fun setupKeypad() {
         val specs = listOf(
             // 原版 1 键下方不是字母，是一条小图标（两个圈 + 底横线）
@@ -216,12 +234,13 @@ class MainActivity : AppCompatActivity() {
             '*' to "(P)", '0' to "+", '#' to "(W)",
         )
 
+        val rowHeight = keyRowHeightPx()
         specs.chunked(3).forEach { rowSpecs ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(72),
+                    rowHeight,
                 )
             }
             rowSpecs.forEach { (digit, letters) ->
