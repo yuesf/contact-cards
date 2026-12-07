@@ -14,7 +14,7 @@
     <!-- 电话页（照原版取值，density 408 下实测） -->
     <color name="text_tertiary">#FF666666</color>
     <color name="missed_red">#FFD84B40</color>
-    <color name="call_green">#FF5ABF60</color>
+    <color name="call_green">#FF13C154</color>
     <color name="keypad_bg">#FFF2F3F6</color>
     <!-- 原版分隔线实测 #CCCCCC，比常见的 #E5E5E5 深一档 -->
     <color name="line">#FFCCCCCC</color>

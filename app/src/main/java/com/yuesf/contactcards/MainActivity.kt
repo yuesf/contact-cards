@@ -291,7 +291,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         callLogAdapter = CallLogAdapter(
-            onCall = { entry -> callWithPicker(entry.number) },
+            onCall = { entry -> fillNumber(entry.number) },
             onInfo = { entry ->
                 val id = entry.contactId
                 if (id != null) {
@@ -311,8 +311,8 @@ class MainActivity : AppCompatActivity() {
         matchAdapter = MatchAdapter(
             onOpenContact = { openDetail(it.id) },
             onOpenNumber = { row ->
-                // 纯号码项（只在通话记录里）：点一下照原版直接拨号
-                callWithPicker(row.number)
+                // 纯号码项（只在通话记录里）：原版也只是把号码填到输入框，不拨
+                fillNumber(row.number)
             },
         )
         binding.rvMatch.layoutManager = LinearLayoutManager(this)
@@ -394,12 +394,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 从通话记录 / 匹配列表拨号。
+     * 点通话记录 / 匹配列表里的号码：照原版**只把号码填进输入框**，不拨号、不弹选卡框。
      *
-     * 双卡时问一句用哪张卡 —— 这两处没有「一个键一张卡」的形态，不问就不知道该走哪张。
+     * 原版（FNE-AN00 实测）点记录后顶部变成大号号码，下方换成匹配列表，键盘保持不变；
+     * 拨号动作只能由底部胶囊（双卡）或圆形键（单卡）发起 —— 那里才知道该走哪张卡。
      */
-    private fun callWithPicker(number: String) {
-        CallLauncher.call(this, number)
+    private fun fillNumber(number: String) {
+        val digits = number.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+        if (digits.isEmpty()) return
+        dialBuffer.setLength(0)
+        dialBuffer.append(digits.take(20))
+        refreshDialState()
     }
 
     /** 输入为空 → 通话记录；有输入 → 大号码 + 号码匹配列表。 */
