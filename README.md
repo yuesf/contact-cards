@@ -86,6 +86,20 @@ if (collator.compare(ch, "阿") >= 0) {
 | 拼音首字母 + 排序 | ~20 ms |
 | 冷启动到列表可见 | < 1 s（`am start -W` TotalTime 约 930ms） |
 
+## 版本控制
+
+本工程是一个**独立的 Git 仓库**（与 `honor-contacts-app` 调研目录、`android-remote-control` 等互不相干），主分支 `main`。
+
+入库内容：源码、资源、Gradle 配置、README、`screenshots/` 截图。
+不入库：`build/`、`.gradle/`、`.kotlin/`、`local.properties`（含本机 SDK 路径）、`*.apk`（构建产物，随时可重新生成）。
+`.gitattributes` 把换行符固定下来——`gradlew` 强制 LF，否则在 Linux/macOS 上跑不起来。
+
+```bash
+git log --oneline            # 查看历史
+git tag -l                   # 查看版本标签
+git checkout -b feat/xxx     # 开分支做新功能
+```
+
 ## 构建与安装
 
 ```bash
