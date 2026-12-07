@@ -46,13 +46,27 @@
                 android:textColor="@color/text_primary"
                 android:textSize="16sp" />
 
-            <!-- 第二行：VoLTE「HD」标识 + 归属地/号码 -->
+            <!-- 第二行：卡槽标识 + VoLTE「HD」标识 + 归属地/号码 -->
             <LinearLayout
                 android:id="@+id/subtitleRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvSim"
+                    android:layout_width="wrap_content"
+                    android:layout_height="12dp"
+                    android:layout_marginEnd="5dp"
+                    android:background="@drawable/bg_sim_tag"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:paddingStart="2dp"
+                    android:paddingEnd="2dp"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="7sp"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/tvHd"

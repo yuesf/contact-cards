@@ -18,6 +18,8 @@ data class CallLogEntry(
     val contactId: Long?,
     /** 是否 VoLTE 高清通话（原版副标题前的「HD」小方块）。 */
     val hasHd: Boolean = false,
+    /** 这通电话走的卡槽下标（0 起）；[SimSlots.UNKNOWN] 表示拿不到。 */
+    val simSlot: Int = SimSlots.UNKNOWN,
 ) {
     val isMissed: Boolean
         get() = type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE
@@ -71,6 +73,8 @@ object CallLogRepository {
 
         val result = ArrayList<CallLogEntry>()
         val withFeatures = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        // 卡槽映射只在双卡时才有意义，单卡白算一遍没收益。
+        val slotOfAccount = if (SimSlots.isDualSim(context)) SimSlots.accountSlots(context) else emptyMap()
         val projection = buildList {
             add(CallLog.Calls._ID)
             add(CallLog.Calls.NUMBER)
@@ -78,6 +82,7 @@ object CallLogRepository {
             add(CallLog.Calls.TYPE)
             add(CallLog.Calls.DATE)
             add(CallLog.Calls.GEOCODED_LOCATION)
+            add(CallLog.Calls.PHONE_ACCOUNT_ID)
             if (withFeatures) add(COL_FEATURES)
         }.toTypedArray()
         context.contentResolver.query(
@@ -94,6 +99,8 @@ object CallLogRepository {
             val iDate = cursor.getColumnIndexOrThrow(CallLog.Calls.DATE)
             val iLocation = cursor.getColumnIndexOrThrow(CallLog.Calls.GEOCODED_LOCATION)
             val iFeatures = if (withFeatures) cursor.getColumnIndex(COL_FEATURES) else -1
+            // 用不抛异常的 getColumnIndex：荣耀那套 provider 对陌生列直接报 Invalid column。
+            val iAccount = cursor.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
             while (cursor.moveToNext() && result.size < LIMIT) {
                 val number = cursor.getString(iNumber) ?: continue
                 if (number.isBlank()) continue
@@ -103,6 +110,11 @@ object CallLogRepository {
                     cursor.getInt(iFeatures)
                 } else {
                     0
+                }
+                val account = if (iAccount >= 0 && !cursor.isNull(iAccount)) {
+                    cursor.getString(iAccount)
+                } else {
+                    null
                 }
                 result.add(
                     CallLogEntry(
@@ -114,6 +126,7 @@ object CallLogRepository {
                         location = cursor.getString(iLocation)?.takeIf { it.isNotBlank() },
                         contactId = matched?.id,
                         hasHd = features and FEATURE_HD_CALL != 0,
+                        simSlot = account?.let { slotOfAccount[it] } ?: SimSlots.UNKNOWN,
                     ),
                 )
             }

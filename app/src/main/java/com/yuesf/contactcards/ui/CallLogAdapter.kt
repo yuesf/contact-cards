@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.yuesf.contactcards.R
 import com.yuesf.contactcards.data.CallLogEntry
+import com.yuesf.contactcards.data.SimSlots
 import com.yuesf.contactcards.databinding.ItemCallLogBinding
 import com.yuesf.contactcards.util.PhoneNumbers
 import java.text.SimpleDateFormat
@@ -24,7 +25,11 @@ class CallLogAdapter(
     private val dayFormat = SimpleDateFormat("M/d", Locale.getDefault())
     private val fullFormat = SimpleDateFormat("yyyy/M/d", Locale.getDefault())
 
-    fun submit(list: List<CallLogEntry>) {
+    /** 双卡才在行内标「卡1/卡2」，单卡标了只是噪音。 */
+    private var dualSim = false
+
+    fun submit(list: List<CallLogEntry>, dualSim: Boolean = false) {
+        this.dualSim = dualSim
         items.clear()
         items.addAll(list)
         notifyDataSetChanged()
@@ -60,7 +65,12 @@ class CallLogAdapter(
                 entry.location.orEmpty()
             }
             binding.tvSubtitle.text = subtitle
-            binding.subtitleRow.visibility = if (subtitle.isEmpty()) View.GONE else View.VISIBLE
+            // 双卡时标出这通电话走的哪张卡（原版同样只在双卡下显示）。
+            val showSim = dualSim && entry.simSlot != SimSlots.UNKNOWN
+            binding.tvSim.visibility = if (showSim) View.VISIBLE else View.GONE
+            if (showSim) binding.tvSim.text = SimSlots.label(entry.simSlot)
+            binding.subtitleRow.visibility =
+                if (subtitle.isEmpty() && !showSim) View.GONE else View.VISIBLE
             // 原版在有 VoLTE 的通话记录前挂一个灰色「HD」小方块。
             binding.tvHd.visibility = if (entry.hasHd) View.VISIBLE else View.GONE
 

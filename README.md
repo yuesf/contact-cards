@@ -18,7 +18,8 @@
 
 - **电话页（默认）**：上半部分是通话记录，下半部分是数字键盘面板；未接来电红字、呼入/呼出带头图标、
   号码按「号首 + 尾 4 位」分组（`021 3834 6281` / `0597 309 7756` / `400 182 5555`）、
-  VoLTE 通话在副标题前挂灰色 `HD` 小方块、右侧日期与 ⓘ 详情入口
+  VoLTE 通话在副标题前挂灰色 `HD` 小方块、**双卡时在副标题前标出这通电话走的哪张卡（`卡1` / `卡2`）**、
+  右侧日期与 ⓘ 详情入口
 - **输入号码**：标题切换成大号号码（居中，右上角三点同时隐藏），列表切成「号码匹配」结果，命中的数字段染蓝。
   数据源是**通讯录 + 通话记录两路一起**：通讯录命中显示「姓名 + 号码」，通话记录里通讯录没有的号码显示「号码 + 归属地」。
   匹配只做**连续包含**、不做跳字；姓名按**全拼的 T9 串**做子串匹配（见下面「匹配规则」一节）
@@ -42,7 +43,8 @@
 | 号码标注库（黄页） | 原版匹配列表里的「广荣百货店」「酱柏年酒业」「骚扰电话\|已被您标记」来自荣耀的号码标注库，本实现只有 provider 的归属地（`江苏南京`、`上海`）。也正因为有这层过滤，原版列出的纯号码项比本实现少 |
 | 收藏页置顶条 | 原版顶部有一条不带副标题的置顶收藏（杨翠），下面是「常用」分组；本实现只有「常用」一档 |
 | 通话记录合并（同一号码连续通话折叠成一条带次数） | 未做，逐条平铺（最多 300 条） |
-| 去电/挂断界面、双卡选择 | 未做，拨号走系统 `ACTION_DIAL` |
+| 去电/挂断界面 | 未做，拨号走系统 `ACTION_DIAL`；**选卡交给系统拨号器**（它自带「卡 1 ⇅」下拉），本实现不接管 |
+| 双卡下的拨号偏好（每次询问 / 默认卡） | 未做，同上交给系统 |
 | 名片扫描、RCS 状态、车机版、桌面卡片 | 未做（原件里是 200+ 类的独立模块） |
 | 沉浸式状态栏、毛玻璃动效 | 未做 |
 
@@ -176,6 +178,27 @@ hasHd = features and FEATURE_HD_CALL != 0
 > 「骚扰电话|已被您标记」，不是通话记录的 `geocoded_location`。所以原版列出的纯号码项更少、信息更足；
 > 本实现用通话记录近似，结果会多一些、副标题只有归属地。
 
+### 7. 双卡：靠 `phone_account_id` 反查卡槽
+
+通话记录本身不存「哪张卡」，只存 `phone_account_id`，它是 `PhoneAccountHandle` 的 id。
+普通 SIM 卡这个值就是 **subscriptionId 的字符串形式**（`"1"` / `"2"`），中国电信的卡偶尔给 **ICCID**。
+所以 `SimSlots` 把两种键都建进映射，命中哪个算哪个：
+
+```kotlin
+// SimSlots.accountSlots()
+map[info.subscriptionId.toString()] = info.simSlotIndex   // "1" -> 0
+info.iccId?.takeIf { it.isNotBlank() }?.let { map[it] = info.simSlotIndex }  // 电信兜底
+```
+
+- `activeSubscriptionInfoList` 要 **`READ_PHONE_STATE`**；没授权就返回空表，列表退化成不标卡，不会崩
+- 只在 `isDualSim()`（激活卡 > 1）时才标 —— 单卡标「卡1」纯属噪音
+- 标签样式是**细描边小圆角框 + 灰色 7sp**，和 `HD` 那个实心灰方块区分开，避免连成一片
+
+实测（PZ261A，联通槽0 + 移动槽1，5600+ 条记录）：翻 5 屏统计 `卡1` 出现 33 次、`卡2` 出现 14 次，
+映射不是写死成卡1。**首屏 9 条全是卡1**，因为最近的通话确实都走卡1，别误判成 bug。
+
+选卡这一步没接管：点击记录/号码仍是 `ACTION_DIAL`，跳到系统拨号器，它左上角自带「卡 1 ⇅」下拉。
+
 ## 实测性能（本机 196 个联系人）
 
 | 阶段 | 耗时 |
@@ -209,10 +232,12 @@ git checkout -b feat/xxx     # 开分支做新功能
 ./gradlew -Dorg.gradle.java.home=D:/Java/jdk-21 :app:assembleDebug
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-# 首次运行需要通讯录 + 通话记录权限；调试时可直接授予
+# 首次运行需要通讯录 + 通话记录 + 电话状态权限；调试时可直接授予
 adb shell pm grant com.yuesf.contactcards android.permission.READ_CONTACTS
 adb shell pm grant com.yuesf.contactcards android.permission.WRITE_CONTACTS
 adb shell pm grant com.yuesf.contactcards android.permission.READ_CALL_LOG
+# 双卡标识要用：不给也能跑，只是列表不标「卡1/卡2」
+adb shell pm grant com.yuesf.contactcards android.permission.READ_PHONE_STATE
 ```
 
 ## 视觉参数（逐项从原版截图量出来的）

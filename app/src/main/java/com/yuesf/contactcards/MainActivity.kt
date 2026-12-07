@@ -22,6 +22,7 @@ import com.yuesf.contactcards.data.CallLogEntry
 import com.yuesf.contactcards.data.CallLogRepository
 import com.yuesf.contactcards.data.Contact
 import com.yuesf.contactcards.data.ContactRepository
+import com.yuesf.contactcards.data.SimSlots
 import com.yuesf.contactcards.databinding.ActivityMainBinding
 import com.yuesf.contactcards.ui.CallLogAdapter
 import com.yuesf.contactcards.ui.ContactAdapter
@@ -84,7 +85,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestPermissions() {
         permissionLauncher.launch(
-            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG),
+            arrayOf(
+                Manifest.permission.READ_CONTACTS,
+                Manifest.permission.READ_CALL_LOG,
+                Manifest.permission.READ_PHONE_STATE,
+            ),
         )
     }
 
@@ -494,7 +499,10 @@ class MainActivity : AppCompatActivity() {
                     favoriteAdapter.submit(favorites)
                     binding.tvFavoritesEmpty.visibility =
                         if (favorites.isEmpty()) View.VISIBLE else View.GONE
-                    callLogAdapter.submit(logs.take(CALL_LOG_DISPLAY_LIMIT))
+                    callLogAdapter.submit(
+                        logs.take(CALL_LOG_DISPLAY_LIMIT),
+                        SimSlots.isDualSim(this@MainActivity),
+                    )
                     showEmpty(loaded.isEmpty())
                     binding.indexBar.setActive(loaded.firstOrNull()?.letter)
                     refreshDialState()
