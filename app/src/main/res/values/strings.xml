@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">联系人卡片</string>
+    <string name="app_name">电话</string>
     <string name="tab_contacts">联系人</string>
     <string name="tab_favorites">收藏</string>
     <string name="tab_dial">电话</string>

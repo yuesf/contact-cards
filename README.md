@@ -1,9 +1,11 @@
-# 联系人卡片（contact-cards）
+# 电话（contact-cards）
 
-照着荣耀自带联系人 App 的界面和交互，重写的一套独立实现。
+照着荣耀自带电话/联系人 App 的界面和交互，重写的一套独立实现。
 不是反编译产物，是从零写的 Kotlin + 原生 View 工程，可直接编译安装。
 
-- 包名：`com.yuesf.contactcards`　应用名：联系人卡片
+- 包名：`com.yuesf.contactcards`　应用名：**电话**（早期叫「联系人卡片」，已改名）
+- 桌面图标：自适应图标，蓝底渐变 + 白色听筒（`mipmap-anydpi-v26/33`），
+  另带单色层给 Android 13+ 主题图标用
 - 技术栈：Kotlin 2.0.21 / AGP 8.7.3 / minSdk 26 / targetSdk 34 / View 体系（无 Compose）
 - 产物：`contact-cards.apk`（debug 签名，装在真机上跑过）
 - **打开就停在「电话」页**（通话记录 + 数字键盘），和原版一致
