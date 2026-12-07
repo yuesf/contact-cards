@@ -39,7 +39,14 @@ data class CallLogEntry(
  */
 object CallLogRepository {
 
-    private const val LIMIT = 300
+    /**
+     * 读多少条。
+     *
+     * 原来是 300，结果键盘匹配漏号码：`021 5416 3298` 这类旧记录排在 5705 条里的第 3109 位，
+     * 被截掉后输入 `154` 就搜不到，而原版是**拿全量通话记录**做匹配的。所以这里放开到全量，
+     * 列表展示仍然只取最近 300 条（`MainActivity.CALL_LOG_DISPLAY_LIMIT`）。
+     */
+    private const val LIMIT = 10_000
 
     /** CallLog.Calls.FEATURES，API 30 起才有，老系统查了会抛异常。 */
     private const val COL_FEATURES = "features"
@@ -62,7 +69,7 @@ object CallLogRepository {
             }
         }
 
-        val result = ArrayList<CallLogEntry>(LIMIT)
+        val result = ArrayList<CallLogEntry>()
         val withFeatures = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val projection = buildList {
             add(CallLog.Calls._ID)

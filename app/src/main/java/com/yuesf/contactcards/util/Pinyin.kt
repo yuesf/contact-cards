@@ -57,21 +57,24 @@ object Pinyin {
     }
 
     /**
-     * 姓名的 T9 码：逐字取首字母，再按九宫格映射成数字。
-     * 「安爸」→ ab → 22，所以拨号盘上按 22 就能搜到。
+     * 姓名的 T9 码：**取全拼再逐字母映射**，不是逐字首字母。
+     *
+     * 这是按原版实测改的（FNE-AN00）：
+     * - 输入 `22` 命中「蔡森林」（caisenlin → 224736…）、「豹」（bao → 226），但不命中「安爸」；
+     * - 输入 `26` 命中「张智博」（zhang → 94264，含 AN）、「安装净水器」（an → 26），同样没有安爸。
+     * 按首字母拼（安爸 → ab → 22）就解释不了这个结果。
      */
     fun t9Of(name: String): String = buildString {
-        for (ch in name) {
-            if (ch.isWhitespace()) continue
-            when (val letter = letterOf(ch.toString())) {
-                in 'A'..'C' -> append('2')
-                in 'D'..'F' -> append('3')
-                in 'G'..'I' -> append('4')
-                in 'J'..'L' -> append('5')
-                in 'M'..'O' -> append('6')
-                in 'P'..'S' -> append('7')
-                in 'T'..'V' -> append('8')
-                in 'W'..'Z' -> append('9')
+        for (ch in fullOf(name)) {
+            when (ch) {
+                in 'a'..'c' -> append('2')
+                in 'd'..'f' -> append('3')
+                in 'g'..'i' -> append('4')
+                in 'j'..'l' -> append('5')
+                in 'm'..'o' -> append('6')
+                in 'p'..'s' -> append('7')
+                in 't'..'v' -> append('8')
+                in 'w'..'z' -> append('9')
                 else -> Unit
             }
         }

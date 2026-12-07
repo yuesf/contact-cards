@@ -24,5 +24,6 @@
     <string name="collapse_keypad">收起拨号盘</string>
     <string name="expand_keypad">展开拨号盘</string>
     <string name="not_in_contacts">不在通讯录</string>
+    <string name="location_unknown">未知</string>
     <string name="sms">发短信</string>
 </resources>

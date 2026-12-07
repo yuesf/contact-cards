@@ -16,7 +16,12 @@ object PhoneNumbers {
         return if (d.length > 7) d.takeLast(7) else d
     }
 
-    /** 跳字匹配：typed 的每个数字按顺序出现在号码里即可（原版按这个规则出匹配列表）。 */
+    /**
+     * 跳字匹配（保留但**不再用于键盘匹配**）。
+     *
+     * 原版实测只做连续包含：输入 `154` 时 `152 5564 3145` 不出现，而跳字匹配会命中它，
+     * 结果列表会从 6 条涨到几十条。所以 `findMatches` 用 `digits().contains(typed)`。
+     */
     fun looseMatch(raw: String, typed: String): Boolean {
         if (typed.isEmpty()) return false
         val d = digits(raw)

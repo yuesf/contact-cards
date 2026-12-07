@@ -13,12 +13,32 @@ import com.yuesf.contactcards.data.Contact
 import com.yuesf.contactcards.databinding.ItemMatchBinding
 import com.yuesf.contactcards.util.PhoneNumbers
 
-/** 键盘输入时的「号码匹配」结果行。 */
+/**
+ * 键盘输入时的「号码匹配」结果行。
+ *
+ * 原版（FNE-AN00 实测）这里是**通讯录 + 通话记录**两路喂进来的：
+ * - 通讯录命中：第一行姓名（黑 17sp），第二行号码（命中段染蓝）；
+ * - 通话记录里、通讯录没有的号码：第一行号码（黑 17sp，命中段染蓝），
+ *   第二行归属地或标记（灰，如「江苏苏州」「骚扰电话|已被您标记」「未知」）。
+ */
 class MatchAdapter(
-    private val onOpen: (Contact) -> Unit,
+    private val onOpenContact: (Contact) -> Unit,
+    private val onOpenNumber: (Row) -> Unit,
 ) : RecyclerView.Adapter<MatchAdapter.Holder>() {
 
-    data class Row(val contact: Contact, val number: String)
+    data class Row(
+        /** 通讯录项非空；纯号码（只出现在通话记录里）为 null。 */
+        val contact: Contact?,
+        /** 主行：通讯录项是姓名，纯号码项是格式化后的号码。 */
+        val primary: String,
+        /** 原始号码，拨号用。 */
+        val number: String,
+        /** 副行：通讯录项是号码，纯号码项是归属地 / 标记。 */
+        val secondary: String,
+    ) {
+        /** 副行是不是号码（是号码就要高亮命中段，是归属地就不高亮）。 */
+        val secondaryIsNumber: Boolean get() = contact != null
+    }
 
     private val items = ArrayList<Row>()
     private var keyword: String = ""
@@ -44,10 +64,20 @@ class MatchAdapter(
 
         fun bind(row: Row) {
             val context = binding.root.context
-            binding.tvName.text = row.contact.name
-            binding.tvNumber.text = highlight(context, PhoneNumbers.format(row.number), keyword)
-            binding.root.setOnClickListener { onOpen(row.contact) }
-            binding.ivInfo.setOnClickListener { onOpen(row.contact) }
+            if (row.secondaryIsNumber) {
+                binding.tvName.text = row.primary
+                binding.tvNumber.text = highlight(context, PhoneNumbers.format(row.number), keyword)
+            } else {
+                binding.tvName.text = highlight(context, row.primary, keyword)
+                binding.tvNumber.text = row.secondary
+            }
+
+            val open = {
+                row.contact?.let(onOpenContact) ?: onOpenNumber(row)
+                Unit
+            }
+            binding.root.setOnClickListener { open() }
+            binding.ivInfo.setOnClickListener { open() }
         }
     }
 

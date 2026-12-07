@@ -298,7 +298,13 @@ class MainActivity : AppCompatActivity() {
         binding.rvCallLog.layoutManager = LinearLayoutManager(this)
         binding.rvCallLog.adapter = callLogAdapter
 
-        matchAdapter = MatchAdapter(onOpen = { openDetail(it.id) })
+        matchAdapter = MatchAdapter(
+            onOpenContact = { openDetail(it.id) },
+            onOpenNumber = { row ->
+                // 纯号码项（只在通话记录里）：点一下照原版直接拨号
+                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${row.number}")))
+            },
+        )
         binding.rvMatch.layoutManager = LinearLayoutManager(this)
         binding.rvMatch.adapter = matchAdapter
 
@@ -307,7 +313,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 九宫格按钮：在「数字大、字母小」和「字母大、数字小」之间切换。 */
     /**
      * 收起 / 展开拨号盘。
      *
@@ -384,30 +389,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 键盘输入时的匹配：**通讯录 + 通话记录一起查**，规则照原版实测。
+     *
+     * 1. 号码只做**连续包含**（`15255643145`.contains(`5564`)）。原版不做跳字：
+     *    输入 `154` 时 `152 5564 3145`（1-5-4 顺序但不连续）不会出现，实测确认。
+     * 2. 号码不中时按姓名全拼的 T9 码做**子串**匹配（蔡森林 → caisenlin → 224736546，输入 22 命中；
+     *    张智博 → zhangzhibo → 9426442646，输入 26 命中 ZHANG 里的 AN）。不是首字母前缀。
+     * 3. 通讯录结果排在通话记录之前（各自保持原有顺序：通讯录按拼音、通话记录按时间倒序）。
+     * 4. 通话记录里属于已命中联系人的号码不再重复出现。
+     */
     private fun findMatches(typed: String): List<MatchAdapter.Row> {
-        val strict = ArrayList<MatchAdapter.Row>()
-        val loose = ArrayList<MatchAdapter.Row>()
+        if (typed.isEmpty()) return emptyList()
         val digitsOnly = typed.all { it.isDigit() }
-        for (contact in contacts) {
-            val exact = contact.phones.firstOrNull {
+
+        val fromContacts = ArrayList<MatchAdapter.Row>()
+        val covered = HashSet<String>()
+
+        for (contact in contacts) { // contacts 已按拼音全拼排好
+            val byNumber = contact.phones.firstOrNull {
                 PhoneNumbers.digits(it.number).contains(typed)
             }
-            if (exact != null) {
-                strict.add(MatchAdapter.Row(contact, exact.number))
+            if (byNumber != null) {
+                fromContacts.add(
+                    MatchAdapter.Row(contact, contact.name, byNumber.number, byNumber.number),
+                )
+                // 只把「实际显示出来的这一个号码」记进去。
+                // 之前把联系人的所有号码都塞进去，导致同名下的其它号码被吞掉：
+                // 输入 154 时 `021 5416 3298` 属于某个已显示联系人，于是这条通话记录再也没出现，
+                // 而原版是照常列出来的。
+                covered.add(PhoneNumbers.digits(byNumber.number))
                 continue
             }
-            // 数字模式同时按 T9 首字母搜（安爸 → 22）；含 * # 时不做 T9 匹配。
+            // 姓名 T9 只在纯数字输入时有意义（含 * # 时不匹配姓名）
             if (digitsOnly) {
                 val t9 = t9Index[contact.id]
-                if (t9 != null && t9.startsWith(typed)) {
-                    strict.add(MatchAdapter.Row(contact, contact.primaryNumber))
-                    continue
+                if (t9 != null && t9.contains(typed)) {
+                    fromContacts.add(
+                        MatchAdapter.Row(contact, contact.name, contact.primaryNumber, contact.primaryNumber),
+                    )
+                    covered.add(PhoneNumbers.digits(contact.primaryNumber))
                 }
             }
-            val fuzzy = contact.phones.firstOrNull { PhoneNumbers.looseMatch(it.number, typed) }
-            if (fuzzy != null) loose.add(MatchAdapter.Row(contact, fuzzy.number))
         }
-        return (strict + loose).take(60)
+
+        val fromLogs = ArrayList<MatchAdapter.Row>()
+        val seen = HashSet<String>()
+        for (entry in callLog) { // callLog 已按时间倒序
+            val digits = PhoneNumbers.digits(entry.number)
+            if (!digits.contains(typed)) continue
+            if (digits in covered) continue
+            if (!seen.add(digits)) continue
+            fromLogs.add(
+                MatchAdapter.Row(
+                    contact = null,
+                    primary = PhoneNumbers.format(entry.number),
+                    number = entry.number,
+                    secondary = entry.location?.takeIf { it.isNotBlank() }
+                        ?: getString(R.string.location_unknown),
+                ),
+            )
+        }
+
+        return (fromContacts + fromLogs).take(60)
     }
 
     /** 收藏优先，然后按通话次数补齐，与原版「常用」的顺序一致。 */
@@ -450,7 +494,7 @@ class MainActivity : AppCompatActivity() {
                     favoriteAdapter.submit(favorites)
                     binding.tvFavoritesEmpty.visibility =
                         if (favorites.isEmpty()) View.VISIBLE else View.GONE
-                    callLogAdapter.submit(logs)
+                    callLogAdapter.submit(logs.take(CALL_LOG_DISPLAY_LIMIT))
                     showEmpty(loaded.isEmpty())
                     binding.indexBar.setActive(loaded.firstOrNull()?.letter)
                     refreshDialState()
@@ -488,5 +532,8 @@ class MainActivity : AppCompatActivity() {
         private const val TAB_DIAL = 0
         private const val TAB_CONTACTS = 1
         private const val TAB_FAVORITES = 2
+
+        /** 通话记录列表只渲染最近这么多条；键盘匹配用的是全量（数据层不截断）。 */
+        private const val CALL_LOG_DISPLAY_LIMIT = 300
     }
 }
