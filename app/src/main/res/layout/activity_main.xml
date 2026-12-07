@@ -375,21 +375,52 @@
                             android:gravity="center"
                             android:orientation="horizontal">
 
-                            <TextView
-                                android:id="@+id/tvHdSim1"
+                            <!-- 原版胶囊内不是 HD 实心方块，而是「听筒 + 右上角卡序号 + 下方 HD 小字」，
+                                 整块 35x50px @2.55 = 13.7x19.6dp -->
+                            <LinearLayout
                                 android:layout_width="wrap_content"
-                                android:layout_height="12dp"
-                                android:layout_marginEnd="4dp"
-                                android:background="@drawable/bg_hd_on_green"
-                                android:gravity="center"
-                                android:includeFontPadding="false"
-                                android:minWidth="12dp"
-                                android:paddingStart="1dp"
-                                android:paddingEnd="1dp"
-                                android:text="@string/hd_badge"
-                                android:textColor="@color/bg_list"
-                                android:textSize="7sp"
-                                android:textStyle="bold" />
+                                android:layout_height="wrap_content"
+                                android:clipChildren="false"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical">
+
+                                <FrameLayout
+                                    android:layout_width="16dp"
+                                    android:layout_height="16dp">
+
+                                    <ImageView
+                                        android:layout_width="16dp"
+                                        android:layout_height="16dp"
+                                        android:layout_gravity="bottom|start"
+                                        android:contentDescription="@string/call"
+                                        android:scaleType="fitCenter"
+                                        android:src="@drawable/ic_pill_phone"
+                                        app:tint="@color/bg_list" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_gravity="top|end"
+                                        android:includeFontPadding="false"
+                                        android:text="1"
+                                        android:textColor="@color/bg_list"
+                                        android:textSize="7sp"
+                                        android:textStyle="bold" />
+                                </FrameLayout>
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:includeFontPadding="false"
+                                    android:text="@string/hd_badge"
+                                    android:textColor="@color/bg_list"
+                                    android:textSize="6sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <Space
+                                android:layout_width="5dp"
+                                android:layout_height="1dp" />
 
                             <TextView
                                 android:id="@+id/tvCarrierSim1"
@@ -400,7 +431,7 @@
                                 android:maxLines="1"
                                 android:maxWidth="92dp"
                                 android:textColor="@color/bg_list"
-                                android:textSize="17sp" />
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <Space
@@ -417,21 +448,50 @@
                             android:gravity="center"
                             android:orientation="horizontal">
 
-                            <TextView
-                                android:id="@+id/tvHdSim2"
+                            <LinearLayout
                                 android:layout_width="wrap_content"
-                                android:layout_height="12dp"
-                                android:layout_marginEnd="4dp"
-                                android:background="@drawable/bg_hd_on_green"
-                                android:gravity="center"
-                                android:includeFontPadding="false"
-                                android:minWidth="12dp"
-                                android:paddingStart="1dp"
-                                android:paddingEnd="1dp"
-                                android:text="@string/hd_badge"
-                                android:textColor="@color/bg_list"
-                                android:textSize="7sp"
-                                android:textStyle="bold" />
+                                android:layout_height="wrap_content"
+                                android:clipChildren="false"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical">
+
+                                <FrameLayout
+                                    android:layout_width="16dp"
+                                    android:layout_height="16dp">
+
+                                    <ImageView
+                                        android:layout_width="16dp"
+                                        android:layout_height="16dp"
+                                        android:layout_gravity="bottom|start"
+                                        android:contentDescription="@string/call"
+                                        android:scaleType="fitCenter"
+                                        android:src="@drawable/ic_pill_phone"
+                                        app:tint="@color/bg_list" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_gravity="top|end"
+                                        android:includeFontPadding="false"
+                                        android:text="2"
+                                        android:textColor="@color/bg_list"
+                                        android:textSize="7sp"
+                                        android:textStyle="bold" />
+                                </FrameLayout>
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:includeFontPadding="false"
+                                    android:text="@string/hd_badge"
+                                    android:textColor="@color/bg_list"
+                                    android:textSize="6sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <Space
+                                android:layout_width="5dp"
+                                android:layout_height="1dp" />
 
                             <TextView
                                 android:id="@+id/tvCarrierSim2"
@@ -442,7 +502,7 @@
                                 android:maxLines="1"
                                 android:maxWidth="92dp"
                                 android:textColor="@color/bg_list"
-                                android:textSize="17sp" />
+                                android:textSize="11sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
