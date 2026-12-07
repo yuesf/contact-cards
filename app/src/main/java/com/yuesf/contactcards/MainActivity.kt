@@ -230,22 +230,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 数字键的按压反馈：圆形涟漪。
+     * 圆形按压涟漪。
      *
-     * cell 是「1/3 屏宽 × 键高」的矩形（窄屏 111×55dp），oval 直接铺满会成横椭圆，
-     * 所以用 InsetDrawable 把遮罩左右各缩 (宽-高)/2，收成直径等于键高的正圆 ——
-     * 和原版「按下去浮出一个圆形浅灰高亮」的观感一致，也无界扩散不到相邻键。
+     * 遮罩直径取 cell 的**短边**，再用 InsetDrawable 居中收成圆：
+     * 数字键是横矩形（窄屏 361×180px），oval 直接铺满会成横椭圆；
+     * 退格容器是竖矩形（48×72dp = 156×234px），直接铺就更夸张，会成竖椭圆、压到旁边的胶囊上。
+     * 取短边后两者都是正圆，观感一致。
      */
     private fun keyRipple(cellWidth: Int, cellHeight: Int): RippleDrawable {
         val mask = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.WHITE)
         }
-        val inset = ((cellWidth - cellHeight) / 2f).toInt().coerceAtLeast(0)
+        val d = minOf(cellWidth, cellHeight)
+        val insetX = ((cellWidth - d) / 2f).toInt().coerceAtLeast(0)
+        val insetY = ((cellHeight - d) / 2f).toInt().coerceAtLeast(0)
         return RippleDrawable(
             ColorStateList.valueOf(0x1F000000),
             null,
-            InsetDrawable(mask, inset, 0, inset, 0),
+            InsetDrawable(mask, insetX, insetY, insetX, insetY),
         )
     }
 
@@ -317,6 +320,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupDialActions() {
         refreshSimButtons()
+
+        // 退格和九宫格都给个和数字键一致的圆形按压反馈 —— 这两个原来完全没反馈，
+        // 按下去屏幕没反应，手感上就分不清「没按到」还是「按了没生效」。
+        // 退格容器 48x72dp、九宫格容器 67x72dp，圆按短边取直径。
+        binding.btnBackspace.background = keyRipple(dp(48), dp(72))
+        binding.btnToggleKeypad.background = keyRipple(dp(67), dp(72))
 
         binding.btnBackspace.setOnClickListener { backspace() }
         binding.btnBackspace.setOnLongClickListener {

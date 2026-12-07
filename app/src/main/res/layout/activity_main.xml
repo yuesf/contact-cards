@@ -326,15 +326,20 @@
                     </FrameLayout>
 
                     <!-- 退格靠右边距放，不占 1/3 格。原版图标实测 54x38px（21dp 宽），
-                         中心在屏宽 371.6dp → 48dp 容器配 marginEnd 10dp -->
+                         中心在屏宽 371.6dp → 48dp 容器配 marginEnd 10dp。
+                         点击区是整个容器（48x72dp = 156x234px），id 必须挂在容器上：
+                         原来挂在 23dp 的 ImageView 上，热区只有 75x75px，点偏一点就删不掉。 -->
                     <FrameLayout
+                        android:id="@+id/btnBackspace"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
                         android:layout_gravity="end|center_vertical"
-                        android:layout_marginEnd="10dp">
+                        android:layout_marginEnd="10dp"
+                        android:clickable="true"
+                        android:contentDescription="@string/delete"
+                        android:focusable="true">
 
                         <ImageView
-                            android:id="@+id/btnBackspace"
                             android:layout_width="23dp"
                             android:layout_height="23dp"
                             android:layout_gravity="center"
