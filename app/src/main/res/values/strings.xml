@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">联系人卡片</string>
+    <string name="tab_contacts">联系人</string>
+    <string name="tab_favorites">收藏</string>
+    <string name="tab_dial">电话</string>
+    <string name="search_hint">搜索联系人</string>
+    <string name="groups">群组</string>
+    <string name="my_card">我的名片</string>
+    <string name="permission_tip">需要通讯录权限才能显示联系人</string>
+    <string name="grant">去授权</string>
+    <string name="favorite">收藏</string>
+    <string name="edit">编辑</string>
+    <string name="more">更多</string>
+    <string name="back">返回</string>
+    <string name="call">拨打</string>
+    <string name="sms">发短信</string>
+</resources>

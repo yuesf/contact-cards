@@ -1,0 +1,21 @@
+# 统一换行符，避免 Windows/Linux 之间互相改行尾
+* text=auto
+
+# Gradle wrapper 的 shell 脚本必须是 LF，否则在 Linux/macOS 上跑不起来
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 源码与配置
+*.kt text
+*.kts text
+*.xml text
+*.pro text
+*.properties text
+
+# 二进制资源不做换行转换
+*.png binary
+*.jpg binary
+*.jar binary
+*.apk binary

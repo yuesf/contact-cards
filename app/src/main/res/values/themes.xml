@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Theme.ContactCards" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/bg_list</item>
+        <item name="android:navigationBarColor">@color/bg_list</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:windowBackground">@color/bg_list</item>
+        <item name="colorPrimary">@color/accent</item>
+    </style>
+
+    <style name="Theme.ContactCards.Detail">
+        <item name="android:statusBarColor">@color/bg_page</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/bg_page</item>
+    </style>
+
+</resources>
